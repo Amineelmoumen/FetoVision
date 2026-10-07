@@ -1,0 +1,3 @@
+# grad-cam dépend d'opencv-python-headless et Ultralytics d'opencv-python : on ne garde que le second
+# (les deux fournissent le même module cv2). Utilisé pour générer les lock-*.txt.
+opencv-python-headless ; sys_platform == "never"

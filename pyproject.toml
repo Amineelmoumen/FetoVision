@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fetovision"
+version = "0.1.0"
+description = "FetoVision : suivi de grossesse par vision artificielle sur échographies (modèles entraînés from scratch)"
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "Équipe FetoVision - EMSI Marrakech (5e année IIR, IA & Data)" }]
+
+# Paquets Python installés en mode éditable par le script de setup :
+#   fetovision_core (core/)    : logique clinique + inférence ONNX, partagée IA/backend
+#   fetovision_ai   (ai/src/)  : données, modèles, entraînement, export
+[tool.setuptools.packages.find]
+where = ["core", "ai/src"]
+include = ["fetovision_core*", "fetovision_ai*"]
+
+[tool.pytest.ini_options]
+testpaths = ["ai/tests", "backend/tests"]
+pythonpath = ["backend"]
+markers = ["slow: tests de bout en bout (entraînement synthétique, 1 à 2 minutes)"]
+filterwarnings = ["ignore::DeprecationWarning"]

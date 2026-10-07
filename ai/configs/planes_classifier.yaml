@@ -1,0 +1,37 @@
+# Classification des plans échographiques (FETAL_PLANES_DB), entraînement from scratch.
+# Toute valeur peut être surchargée en ligne de commande : train.epochs=30 model.name=fetonet
+experiment: planes-classifier
+seed: 42
+device: auto                    # auto | cuda | cpu
+
+data:
+  source: fetal_planes_db       # fetal_planes_db | synthetic (test rapide sans données)
+  root: data/raw/fetal_planes_db
+  africa_root: data/raw/africa  # test externe de généralisation (ignoré si absent)
+  val_fraction: 0.15            # validation tirée du train officiel, groupée par patiente
+  img_size: 224
+  num_workers: auto
+  balance: class_weights        # class_weights | sampler | none (classes très déséquilibrées)
+  synthetic_size: 600
+
+model:
+  name: resnet18                # fetonet | resnet18 | resnet34 | resnet50 | efficientnet_b0 | densenet121
+  dropout: 0.2
+
+train:
+  epochs: 60
+  batch_size: 64                # baisser à 32 si la mémoire GPU est insuffisante
+  lr: 0.001
+  weight_decay: 0.0005
+  label_smoothing: 0.1
+  warmup_epochs: 3
+  amp: true                     # précision mixte (GPU NVIDIA uniquement)
+  grad_clip: 5.0
+  patience: 12
+
+output_dir: models/planes
+
+mlflow:
+  enabled: true
+  tracking_uri: mlruns/mlflow.db   # interface : mlflow ui --backend-store-uri sqlite:///mlruns/mlflow.db
+  artifacts_dir: mlruns/artifacts

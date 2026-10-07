@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+/* Palette FetoVision : papier clinique froid, encre ardoise, sarcelle pour les
+   références, rouille pour les alertes. Le seul élément sombre est le moniteur
+   d'échographie, avec des repères ambre comme les calipers de l'appareil. */
+@theme {
+  --font-sans: "Atkinson Hyperlegible Next", "Segoe UI", system-ui, sans-serif;
+
+  --color-paper: #f5f7f6;
+  --color-surface: #ffffff;
+  --color-ink: #1b2a2f;
+  --color-muted: #5b6b70;
+  --color-line: #d8e0de;
+  --color-teal: #0f6e6a;
+  --color-teal-soft: #d9ece8;
+  --color-monitor: #071316;
+  --color-monitor-line: #1d3a40;
+  --color-caliper: #f2b544;
+  --color-alert: #b4462b;
+  --color-alert-soft: #f6e3dd;
+  --color-ok: #2f7d4f;
+}
+
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* chiffres alignés dans les tableaux de mesures */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-teal);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,0 +1,61 @@
+# Environnements et outils locaux
+.venv/
+.tools/
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+.ruff_cache/
+.coverage
+htmlcov/
+.pytest_cache/
+.ipynb_checkpoints/
+.vscode/
+.idea/
+
+# Données (trop volumineuses / sensibles : versionnées avec DVC si besoin)
+data/raw/
+data/processed/
+data/downloads/
+data/nnunet/
+data/*.db
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
+uploads/
+reports/
+
+# Modèles et expériences
+models/**/*.pt
+models/**/*.pth
+models/**/*.ckpt
+models/**/*.safetensors
+models/**/*.onnx
+models/**/*.onnx.data
+models/planes/
+models/hc18/
+mlruns/
+mlartifacts/
+
+# Journaux
+logs/
+*.log
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Système
+.DS_Store
+Thumbs.db
+
+# Clés privées et sauvegardes locales
+*.pem
+*.key
+*.bak

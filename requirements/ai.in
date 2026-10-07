@@ -1,0 +1,40 @@
+# Dépendances de l'équipe IA (éditées à la main).
+# torch / torchvision sont installés à part par le script de setup, avec la
+# variante CUDA adaptée au GPU de chaque machine.
+torch>=2.8,!=2.9.*
+torchvision
+
+# Deep learning médical (architectures uniquement : aucun poids pré-entraîné)
+monai>=1.5
+nnunetv2>=2.6
+torchmetrics>=1.4
+grad-cam>=1.5
+ultralytics>=8.3        # YOLO : architectures .yaml uniquement, jamais de poids .pt
+
+# Vision et données (opencv-python « complet » : requis par Ultralytics)
+opencv-python>=4.10
+scikit-image>=0.24
+numpy>=1.26
+pandas>=2.2
+scikit-learn>=1.5
+pydicom>=3.0
+SimpleITK>=2.4
+pillow>=10
+matplotlib>=3.8
+pyyaml>=6
+tqdm>=4.66
+requests>=2.32
+
+# Export et inférence
+onnx>=1.16
+onnxscript>=0.4
+onnxruntime>=1.18
+
+# Suivi des expériences et versionnage des données
+mlflow>=2.16
+dvc>=3.50
+
+# Notebooks et tests
+jupyterlab>=4.2
+ipykernel>=6.29
+pytest>=8

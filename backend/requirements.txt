@@ -1,0 +1,129 @@
+# Dépendances verrouillées de l'image Docker du backend (Linux, Python 3.12) - FICHIER GÉNÉRÉ.
+# uv pip compile requirements/docker.in --python-version 3.12 --python-platform x86_64-unknown-linux-gnu -o backend/requirements.txt
+annotated-doc==0.0.5
+    # via fastapi
+annotated-types==0.8.0
+    # via pydantic
+anyio==4.15.1
+    # via
+    #   httpx
+    #   starlette
+    #   watchfiles
+argon2-cffi==25.1.0
+    # via pwdlib
+argon2-cffi-bindings==26.1.0
+    # via argon2-cffi
+certifi==2026.7.22
+    # via
+    #   httpcore
+    #   httpx
+cffi==2.1.1
+    # via argon2-cffi-bindings
+charset-normalizer==3.5.2
+    # via reportlab
+click==8.5.0
+    # via uvicorn
+fastapi==0.142.2
+    # via -r requirements/backend.in
+flatbuffers==25.12.19
+    # via onnxruntime
+h11==0.16.0
+    # via
+    #   httpcore
+    #   uvicorn
+httpcore==1.0.9
+    # via httpx
+httptools==0.8.0
+    # via uvicorn
+httpx==0.28.1
+    # via -r requirements/backend.in
+idna==3.20
+    # via
+    #   anyio
+    #   httpx
+iniconfig==2.3.1
+    # via pytest
+numpy==2.5.3
+    # via
+    #   -r requirements/backend.in
+    #   onnxruntime
+    #   opencv-python-headless
+onnxruntime==1.30.0
+    # via -r requirements/backend.in
+opencv-python-headless==5.0.0.93
+    # via -r requirements/docker.in
+opentelemetry-api==1.45.1
+    # via fastapi
+packaging==26.3
+    # via
+    #   onnxruntime
+    #   pytest
+pillow==12.3.0
+    # via reportlab
+pluggy==1.6.0
+    # via pytest
+protobuf==7.36.2
+    # via onnxruntime
+psycopg==3.3.6
+    # via -r requirements/backend.in
+psycopg-binary==3.3.6
+    # via psycopg
+pwdlib==0.3.1
+    # via -r requirements/backend.in
+pycparser==3.0
+    # via cffi
+pydantic==2.13.5
+    # via
+    #   -r requirements/backend.in
+    #   fastapi
+    #   pydantic-settings
+pydantic-core==2.46.5
+    # via pydantic
+pydantic-settings==2.15.0
+    # via -r requirements/backend.in
+pydicom==3.0.2
+    # via -r requirements/backend.in
+pygments==2.21.0
+    # via pytest
+pyjwt==2.15.1
+    # via -r requirements/backend.in
+pytest==9.1.1
+    # via -r requirements/backend.in
+python-dotenv==1.2.4
+    # via
+    #   pydantic-settings
+    #   uvicorn
+python-multipart==0.0.32
+    # via -r requirements/backend.in
+pyyaml==6.0.3
+    # via uvicorn
+reportlab==5.0.1
+    # via -r requirements/backend.in
+sqlalchemy==2.1.4
+    # via -r requirements/backend.in
+starlette==1.7.0
+    # via fastapi
+typing-extensions==4.16.0
+    # via
+    #   anyio
+    #   fastapi
+    #   opentelemetry-api
+    #   psycopg
+    #   pydantic
+    #   pydantic-core
+    #   sqlalchemy
+    #   starlette
+    #   typing-inspection
+typing-inspection==0.4.4
+    # via
+    #   fastapi
+    #   pydantic
+    #   pydantic-settings
+uvicorn==0.54.0
+    # via -r requirements/backend.in
+uvloop==0.23.0
+    # via uvicorn
+watchfiles==1.3.0
+    # via uvicorn
+websockets==17.2
+    # via uvicorn
