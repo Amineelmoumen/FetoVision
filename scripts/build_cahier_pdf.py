@@ -81,6 +81,7 @@ def inline_figures(html: str, base: Path) -> str:
 def to_html(markdown: str) -> str:
     body = MarkdownIt("commonmark").enable("table").render(markdown)
     body = re.sub(r"<p><em>(Figure [^<]*)</em></p>", r'<p class="caption">\1</p>', body)  # légendes
+    body = re.sub(r"\b(ENF|EF|OS|UC)-(\d{2})\b", "\\1\u2011\\2", body)  # « ENF-01 » jamais coupé en fin de ligne
     first_h2 = body.index("<h2")
     toc_start = body.index("<h2>Sommaire</h2>")
     toc_end = body.index("<h2", toc_start + 5)
