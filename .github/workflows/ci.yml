@@ -1,5 +1,7 @@
 name: CI
 
+# Contrôles obligatoires avant toute fusion dans main (voir CONTRIBUTING.md). La protection de
+# main n'exige qu'une vérification : « CI OK », qui échoue si l'un des jobs ci-dessous échoue.
 on:
   push:
     branches: [main]
@@ -14,35 +16,162 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  python:
-    name: IA + backend (tests)
+  changes:
+    name: Fichiers modifiés
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+      docker: ${{ steps.diff.outputs.docker }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: diff
+        name: Ce que la pull request touche
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -z "$BASE" ]; then  # push sur main ou lancement manuel : tout vérifier
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            echo "docker=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git diff --name-only "$BASE" HEAD | tee changed.txt
+          # documentation seule : ni tests Python, ni Bandit, ni Docker
+          if grep -qvE '(^docs/|\.md$|^LICENSE)' changed.txt; then code=true; else code=false; fi
+          if grep -qE '^(backend/|core/|frontend/|requirements/|data/sample/|data/MANIFEST\.csv|docker-compose\.yml|scripts/smoke_test_stack\.py|\.github/workflows/ci\.yml)' changed.txt; then
+            docker=true
+          else
+            docker=false
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "docker=$docker" >> "$GITHUB_OUTPUT"
+
+  lint:
+    name: Lint (Ruff)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false
+      - name: ruff check (règles de pyproject.toml)
+        run: uvx ruff@0.16.10 check --output-format=github .
+
+  rules:
+    name: Règles FetoVision
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false
+      - name: Poids pré-entraînés, données, secrets, notebooks, verrous (sans PyTorch)
+        run: >-
+          uvx --with pyyaml==6.0.3 --with packaging==26.3 pytest@9.1.1
+          tests/test_project_rules.py -q -p no:cacheprovider
+
+  python:
+    name: Tests Python (IA, API, interface)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          cache-dependency-glob: requirements/lock-linux.txt
       - name: Environnement (PyTorch CPU + dépendances verrouillées)
         run: |
           uv venv .venv --python 3.12
           uv pip install --python .venv/bin/python "torch>=2.8,!=2.9.*" torchvision --torch-backend cpu
           uv pip install --python .venv/bin/python --no-deps -r requirements/lock-linux.txt
           uv pip install --python .venv/bin/python --no-deps -e .
-      - name: Tests (y compris entraînement synthétique de bout en bout)
-        run: .venv/bin/python -m pytest -q
+      - name: Tests (IA dont entraînement synthétique, API, interface Streamlit, données, règles)
+        run: .venv/bin/python -m pytest -q -p no:cacheprovider --durations=10
 
-  frontend:
-    name: Interface (build)
+  secrets:
+    name: Secrets (Gitleaks)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: frontend
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
         with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - run: npm ci
-      - run: npm run build
+          fetch-depth: 0
+      - name: Gitleaks 8.30.1 (binaire officiel, somme SHA-256 vérifiée)
+        run: |
+          curl -sSfL -o gitleaks.tar.gz \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks.tar.gz -C "$RUNNER_TEMP" gitleaks
+      - name: Analyse des commits (ceux de la pull request, tout l'historique sur main)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          args=(git --config .gitleaks.toml --redact --no-banner --verbose)
+          if [ -n "$BASE" ]; then args+=("--log-opts=$BASE..HEAD"); fi
+          "$RUNNER_TEMP/gitleaks" "${args[@]}" .
+
+  sast:
+    name: Sécurité du code (Bandit)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false
+      - name: bandit (sévérité moyenne ou haute)
+        run: uvx bandit@1.9.4 -c pyproject.toml -r core ai/src backend/app frontend scripts --severity-level medium
+
+  docker:
+    name: Images Docker et démo
+    needs: changes
+    if: needs.changes.outputs.docker == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - name: Construction des images (API, interface)
+        run: docker compose build
+      - name: Démarrage de la pile (PostgreSQL + API + interface)
+        run: docker compose up -d --wait --wait-timeout 180
+      - name: Parcours de démonstration (patiente, examen, courbe, PDF, analyse)
+        run: python3 scripts/smoke_test_stack.py
+      - name: L'interface joint l'API depuis son conteneur
+        run: >-
+          docker compose exec -T frontend python -c
+          "from fetovision_ui.api import ApiClient; h = ApiClient().health();
+          assert h['status'] == 'ok', h; print('interface -> API :', h['database_backend'])"
+      - name: Journaux des conteneurs
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Arrêt
+        if: always()
+        run: docker compose down -v
+
+  ci-ok:
+    name: CI OK
+    if: always()
+    needs: [changes, lint, rules, python, secrets, sast, docker]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Bilan des vérifications
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Résultats : $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then
+              echo "::error::Au moins une vérification a échoué ou a été annulée (voir les autres jobs)."
+              exit 1
+            fi
+          done
+          echo "Toutes les vérifications nécessaires sont passées."

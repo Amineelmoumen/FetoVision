@@ -1,0 +1,36 @@
+name: Audit des dépendances
+
+# Vulnérabilités connues (base OSV / PyPI) dans les versions verrouillées. Chaque semaine et à la
+# demande (onglet Actions) : une alerte ici ne bloque pas les pull requests, car elle ne dépend pas
+# de leur contenu. Correction : python scripts/update_locks.py --upgrade, puis pull request.
+on:
+  schedule:
+    - cron: "17 6 * * 1"   # lundi, 6 h 17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pip-audit:
+    name: pip-audit ${{ matrix.lock }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        lock: [requirements/lock-linux.txt, requirements/lock-windows.txt, backend/requirements.txt,
+               frontend/requirements.txt]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false
+      # PYSEC-2026-2447 (diskcache, via DVC) : exploitable seulement avec un accès en écriture au cache
+      # local de DVC sur le poste ; aucune version corrigée publiée. Hors des images Docker. À revoir.
+      - name: Vulnérabilités connues
+        env:
+          LOCK: ${{ matrix.lock }}
+        run: >-
+          uvx pip-audit@2.10.1 --requirement "$LOCK" --no-deps --disable-pip --progress-spinner off --desc on
+          --ignore-vuln PYSEC-2026-2447
