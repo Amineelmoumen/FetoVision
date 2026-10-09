@@ -229,7 +229,7 @@ try {
         $null = Invoke-Logged $Py @("-m", "dvc", "init", "-q")
         if (Get-GitEmail $git.Source) {
             Run $git.Source @("add", "-A")
-            Run $git.Source @("commit", "-q", "-m", "Initialisation du projet FetoVision", "-m", "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`nClaude-Session: https://claude.ai/code/session_01FY4XVuV75NrNNRkgaTFwrw")
+            Run $git.Source @("commit", "-q", "-m", "Initialisation du projet FetoVision")
             Log "Depot Git cree avec un premier commit."
         } else {
             Log "Depot Git cree. Configurez votre identite (git config --global user.name / user.email) puis faites le premier commit." "Yellow"

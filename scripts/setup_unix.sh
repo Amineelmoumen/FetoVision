@@ -102,9 +102,7 @@ if command -v git >/dev/null 2>&1 && [ ! -d .git ]; then
   "$PY" -m dvc init -q || true
   if [ -n "$(git config user.email || true)" ]; then
     git add -A
-    git commit -q -m "Initialisation du projet FetoVision" \
-      -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01FY4XVuV75NrNNRkgaTFwrw"
+    git commit -q -m "Initialisation du projet FetoVision"
     echo "Dépôt Git créé avec un premier commit."
   else
     echo "Dépôt Git créé : configurez git user.name / user.email puis faites le premier commit."
