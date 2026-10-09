@@ -1,0 +1,71 @@
+name: Données
+
+# Produit data/metadata, data/splits et data/sample avec scripts/build_data_sample.py, puis les
+# committe sur la branche. Se lance seul quand le catalogue, le script ou le code de découpage
+# changent sur une branche de travail ; à la main : onglet Actions > Données > Run workflow
+# (choisir sa branche). Jamais sur main : les données y arrivent par pull request.
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - data/catalog.yaml
+      - scripts/build_data_sample.py
+      - ai/src/fetovision_ai/data/splits.py
+      - ai/src/fetovision_ai/data/tables.py
+      - ai/configs/hc18_segmentation.yaml
+      - ai/configs/planes_classifier.yaml
+      - .github/workflows/data.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write   # committer data/ sur la branche
+  actions: write    # relancer la CI sur ce commit
+
+concurrency:
+  group: data-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Métadonnées, découpages et échantillon
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false
+      - name: Dépendances (versions du verrou Linux)
+        run: |
+          uv venv .venv --python 3.12
+          uv pip install --python .venv/bin/python -c requirements/lock-linux.txt \
+            requests pyyaml pandas scikit-learn
+      - name: Construction de data/ (lecture partielle des archives Zenodo)
+        run: .venv/bin/python scripts/build_data_sample.py
+      - name: Commit sur la branche
+        id: commit
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          git add data
+          if git diff --cached --quiet; then
+            echo "data/ est déjà à jour." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git diff --cached --stat | tee -a "$GITHUB_STEP_SUMMARY"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "Données : métadonnées, découpages et échantillon régénérés" \
+            -m "Produit par scripts/build_data_sample.py (workflow Données)."
+          git pull -q --rebase origin "$BRANCH"
+          git push -q origin "HEAD:$BRANCH"
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+      # Un commit poussé par ce workflow ne relance pas la CI des pull requests : on la lance ici
+      # pour que la vérification « CI OK » porte bien sur le dernier commit de la branche.
+      - name: Relance de la CI sur le nouveau commit
+        if: steps.commit.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+        run: gh workflow run ci.yml --ref "$BRANCH"

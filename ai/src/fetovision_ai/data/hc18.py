@@ -15,7 +15,6 @@ patiente pour éviter toute fuite de données.
 from __future__ import annotations
 
 import hashlib
-import random
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -27,6 +26,7 @@ from fetovision_core.biometry import mask_from_annotation
 from fetovision_core.imaging import read_grayscale, write_image
 
 from ..paths import PROCESSED_DIR
+from .splits import grouped_split as grouped_split  # réexport (train_segmentation, nnU-Net)
 
 
 @dataclass
@@ -82,22 +82,6 @@ def load_records(root: Path) -> list[HC18Record]:
     return records
 
 
-def grouped_split(records: list, val_fraction: float = 0.15, test_fraction: float = 0.15,
-                  seed: int = 42) -> tuple[list, list, list]:
-    """Découpage reproductible train/val/test groupé par patiente (subject_id)."""
-    subjects = sorted({r.subject_id for r in records})
-    random.Random(seed).shuffle(subjects)
-    n = len(subjects)
-    n_test = max(1, round(n * test_fraction)) if test_fraction > 0 else 0
-    n_val = max(1, round(n * val_fraction)) if val_fraction > 0 else 0
-    test_ids = set(subjects[:n_test])
-    val_ids = set(subjects[n_test:n_test + n_val])
-    train = [r for r in records if r.subject_id not in test_ids | val_ids]
-    val = [r for r in records if r.subject_id in val_ids]
-    test = [r for r in records if r.subject_id in test_ids]
-    return train, val, test
-
-
 def ensure_masks(records: list[HC18Record], cache_dir: Path | None = None) -> dict[str, Path]:
     """Convertit (une seule fois) les annotations en masques pleins 0/1, mis en cache en PNG.
 
@@ -106,7 +90,7 @@ def ensure_masks(records: list[HC18Record], cache_dir: Path | None = None) -> di
     """
     if cache_dir is None:
         source = str(records[0].image_path.parent.resolve()) if records else ""
-        tag = hashlib.md5(source.encode("utf-8")).hexdigest()[:8]
+        tag = hashlib.md5(source.encode("utf-8"), usedforsecurity=False).hexdigest()[:8]
         cache_dir = PROCESSED_DIR / "hc18" / f"masks_{tag}"
     cache_dir = Path(cache_dir)
     cache_dir.mkdir(parents=True, exist_ok=True)

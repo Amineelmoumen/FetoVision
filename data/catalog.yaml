@@ -1,0 +1,177 @@
+# Catalogue des données de FetoVision : la liste de TOUS les jeux utilisés ou prévus.
+#
+# Ce fichier est la source unique lue par :
+#   - scripts/download_data.py      téléchargement des jeux complets dans data/raw/ (MD5 vérifiés)
+#   - scripts/build_data_sample.py  métadonnées, découpages par patiente et échantillon versionnés
+#   - tests/test_project_rules.py   contrôle de data/ à chaque pull request
+# data/README.md en est la version lisible : mettre les deux à jour dans la même pull request.
+#
+# Statuts : utilisé (téléchargé par défaut), à la demande (volumineux, commande explicite),
+#           prévu (à intégrer : fichiers et MD5 à ajouter avant usage), écarté.
+# Licences « à vérifier » : relire la page du jeu avant tout usage ou toute redistribution.
+
+zenodo_url: https://zenodo.org/records/{record}/files/{name}?download=1
+
+datasets:
+  hc18:
+    title: "HC18 - périmètre céphalique"
+    status: utilisé
+    modules: [M2, M4]
+    usage: "segmentation de la tête (U-Net, nnU-Net) ; PC de référence pour l'erreur en mm et l'âge gestationnel"
+    content: "999 images annotées (contour de la tête) + 335 images de test, taille du pixel en mm"
+    citation: "van den Heuvel T. L. A. et al. Automated measurement of fetal head circumference using 2D ultrasound images. PLoS ONE, 2018"
+    doi: 10.5281/zenodo.1327317
+    zenodo_record: 1327317
+    license: CC BY 4.0
+    size: 177 Mo
+    dest: hc18
+    files:
+      training_set.zip: 00eb8198b9a505b2b3a6dfc740382497
+      training_set_pixel_size_and_HC.csv: c0761518fece2bd2d2ad4218f2cd9777
+      test_set.zip: 8402af5d137ef40a2888c1011ef3fe7e
+      test_set_pixel_size.csv: 8476dc198cc6542f26c57e87faeee033
+
+  planes:
+    title: "FETAL_PLANES_DB - plans échographiques standard"
+    status: utilisé
+    modules: [M1]
+    usage: "classification des 6 plans ; découpage officiel train/test par patiente"
+    content: "12 400 images, 6 classes (dont 3 sous-plans cérébraux), appareil et opérateur"
+    citation: "Burgos-Artizzu X. P. et al. Evaluation of deep convolutional neural networks for automatic classification of common maternal fetal ultrasound planes. Scientific Reports 10, 10200, 2020"
+    doi: 10.5281/zenodo.3904280
+    zenodo_record: 3904280
+    license: CC BY 4.0
+    size: 2,1 Go
+    dest: fetal_planes_db
+    files:
+      FETAL_PLANES_ZENODO.zip: 2a5fcc2cefb789bcc0f6c1f73e0ea43f
+
+  africa:
+    title: "Plans fœtaux de 5 pays africains"
+    status: utilisé
+    modules: [M1]
+    usage: "test externe de généralisation (échographes plus modestes : Algérie, Égypte, Ghana, Malawi, Ouganda)"
+    content: "environ 450 images, 4 plans (abdomen, cerveau, fémur, thorax)"
+    citation: "Sendra-Balcells C. et al. Generalisability of fetal ultrasound deep learning models to low-resource imaging settings in five African countries. Scientific Reports 13, 2728, 2023"
+    doi: 10.5281/zenodo.7540448
+    zenodo_record: 7540448
+    license: CC BY 4.0
+    size: 43 Mo
+    dest: africa
+    files:
+      Zenodo_dataset.tar.xz: 8777c3430bfb0b9be5fa80927c2a2675
+
+  acouslic:
+    title: "ACOUSLIC-AI v1.1 - périmètre abdominal sur balayages"
+    status: à la demande
+    modules: [M3]
+    usage: "choix de la meilleure image d'un balayage et mesure du PA (challenge MICCAI 2024)"
+    content: "300 cas (Sierra Leone), balayages à l'aveugle par des novices, masques et PA de référence"
+    citation: "Sappia M. S. et al. ACOUSLIC-AI - Abdominal Circumference Operator-agnostic UltraSound measurement. MICCAI 2024"
+    doi: 10.5281/zenodo.12697994
+    zenodo_record: 12697994
+    license: CC BY-NC-SA 4.0
+    size: 38 Go
+    dest: acouslic
+    files:
+      acouslic-ai-train-set.zip: 3e3209f8ca55e83aa74ba3753810a6bf
+
+  large_fetal_head:
+    title: "Large Fetal Head Biometry"
+    status: prévu
+    modules: [M2, M5]
+    usage: "masques du cerveau, du cavum du septum pellucidum et des ventricules latéraux"
+    content: "3 832 images, taille du pixel, formats YOLO et COCO"
+    citation: "Alzubaidi M. et al. Large-scale annotation dataset for fetal head biometry in ultrasound images. Data in Brief 51, 109708, 2023"
+    doi: 10.5281/zenodo.8265464
+    zenodo_record: 8265464
+    license: CC BY 4.0
+
+  fetus_framework:
+    title: "Dataset for Fetus Framework (Shenzhen)"
+    status: prévu
+    modules: [M6]
+    usage: "option premier trimestre - plan sagittal, 9 structures dont la clarté nucale"
+    content: "1 528 images + 156 en test externe"
+    citation: "Cui C., Dong F. Dataset for Fetus Framework. Mendeley Data, 2022"
+    url: https://data.mendeley.com/datasets/n2rbrb9t4f/1
+    license: CC BY 4.0
+
+  psfhs:
+    title: "PSFHS - symphyse pubienne et tête fœtale"
+    status: prévu
+    modules: [extension]
+    usage: "angle de progression pendant le travail (extension optionnelle)"
+    content: "1 358 images transpérinéales, 1 124 patientes"
+    citation: "Chen G. et al. PSFHS - intrapartum ultrasound image dataset. Scientific Data 11, 2024"
+    doi: 10.5281/zenodo.10969427
+    zenodo_record: 10969427
+    license: à vérifier
+
+  focus:
+    title: "FOCUS - vue des quatre cavités"
+    status: prévu
+    modules: [extension]
+    usage: "rapport cardiothoracique (extension optionnelle)"
+    content: "300 images, cœur et thorax segmentés"
+    citation: "Wu S. et al. FOCUS - four-chamber ultrasound image dataset for fetal cardiac biometric measurement. Zenodo, 2025"
+    doi: 10.5281/zenodo.14597550
+    zenodo_record: 14597550
+    license: à vérifier
+
+  fass:
+    title: "FASS - structures abdominales"
+    status: prévu
+    modules: [M3]
+    usage: "contrôle qualité du plan abdominal"
+    content: "aorte, veine ombilicale, estomac et foie segmentés ; 169 patientes (Brésil)"
+    citation: "Da Correggio K. S. et al. Fetal abdominal structures segmentation dataset using ultrasonic images. Mendeley Data, 2023"
+    doi: 10.17632/4gcpm9dsc3.1
+    license: à vérifier
+
+  planes_organs:
+    title: "Fetal Planes & Organs"
+    status: prévu
+    modules: [M1]
+    usage: "plans supplémentaires pour la classification"
+    content: "11 plans et 18 structures annotées ; 215 patientes (Roumanie)"
+    citation: "Belciug S. Fetal planes and organs. Zenodo, 2024"
+    doi: 10.5281/zenodo.14093338
+    zenodo_record: 14093338
+    license: à vérifier
+
+  roboflow_fetal_brain:
+    title: "Roboflow fetal-brain (anomalies cérébrales)"
+    status: prévu
+    modules: [M5]
+    usage: "preuve de concept uniquement - provenance non documentée, images déjà augmentées (« _aug_ ») à regrouper par image d'origine avant tout découpage"
+    content: "1 391 images, 14 classes d'anomalies"
+    citation: "Roboflow Universe. Fetal brain, object detection dataset, 2023"
+    url: https://universe.roboflow.com/computer-vision-m75wg/object-detection-oitdc
+    license: CC BY 4.0
+
+  ultrasound_fetus:
+    title: "Ultrasound Fetus Dataset"
+    status: écarté
+    usage: "trop peu documenté pour servir de base (classes normal, bénin, malin)"
+    citation: "Anitha A. Ultrasound Fetus Dataset, version 2. Mendeley Data, 2026"
+    url: https://data.mendeley.com/datasets/yrzzw9m6kk/2
+    license: à vérifier
+
+# Données versionnées dans Git (petites, redistribuables, produites par scripts/build_data_sample.py).
+# Chaque fichier est listé dans data/MANIFEST.csv avec sa source, sa licence et son MD5.
+versioned:
+  metadata:     # fichiers officiels de métadonnées, recopiés tels quels
+    hc18: [training_set_pixel_size_and_HC.csv, test_set_pixel_size.csv]
+    planes: [FETAL_PLANES_DB_data.csv]
+    africa: ["*.csv"]
+  splits:       # découpages par patiente : mêmes paramètres (graine, fractions) que l'entraînement
+    hc18: ai/configs/hc18_segmentation.yaml
+    planes: ai/configs/planes_classifier.yaml     # test = découpage officiel du jeu
+  sample:       # images de démonstration et de test (licence CC BY 4.0 uniquement), hors entraînement
+    seed: 42
+    hc18: 4        # images de la base d'entraînement réparties sur toute la plage de PC, avec annotation
+    planes: 6      # une image par classe, prise dans le test officiel
+    africa: 4      # une image par plan
+    max_file_kb: 600
+    max_total_mb: 5
