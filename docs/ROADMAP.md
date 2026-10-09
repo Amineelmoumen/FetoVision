@@ -1,14 +1,23 @@
 # Feuille de route FetoVision
 
-Cette liste prépare le travail à partir de l'archive fournie et du cahier des charges
-version 1.0. La présence de code ne signifie pas qu'une exigence est validée.
+Cette liste prépare le travail à partir du dépôt et du cahier des charges version 2.0.
+La présence de code ne signifie pas qu'une exigence est validée.
 Les responsables et les dates seront attribués pendant le cadrage.
+
+## Fait (8 octobre 2026)
+
+- Cahier des charges rectifié (v2.0, Markdown + PDF) : pile FastAPI + Streamlit, règle
+  from scratch (OS6, 8.6, 9.2), données vérifiées, planning et livrables.
+- Interface praticien en Streamlit à la place de React (décision 0002), testée contre l'API.
+- Dossier `data/` : catalogue de tous les jeux, métadonnées officielles, découpages par
+  patiente versionnés et vérifiés, échantillon d'images pour les tests et la démonstration.
+- Contrôles obligatoires avant fusion (CI « CI OK ») et protection de la branche `main`.
 
 | Priorité | Travail | Critère de fin |
 | --- | --- | --- |
-| P0 | Aligner le cahier des charges sur la décision from scratch | OS6 et les choix techniques décrivent des poids aléatoires ; comparaison d'architectures définie |
-| P0 | Reproduire l'environnement et les tests synthétiques | Tests Python et build frontend réussis ; exécution d'entraînement, export ONNX et inférence documentée |
-| P0 | Auditer les données et les découpages (R1, ENF-06) | Licences documentées, séparation par patiente, absence de doublons entre train/validation/test |
+| P0 | Faire valider le cahier des charges v2.0 (J1) | Version 2.0 approuvée par l'encadrant ; rôles R1 à R5 attribués |
+| P0 | Reproduire l'environnement et les tests synthétiques | Setup réussi sur chaque poste ; exécution d'entraînement, export ONNX et inférence documentée |
+| P0 | Compléter l'audit des données (R1, ENF-06) | Licences « à vérifier » tranchées ; aucun doublon d'image entre train/validation/test (contrôle des images identiques) |
 | P1 | Établir la baseline M1 (EF-03, EF-04) | Classification from scratch, F1 macro et matrice de confusion ; test externe africain et rejet des images douteuses évalués |
 | P1 | Établir la baseline M2 (EF-05) | Segmentation from scratch ; Dice, distance de Hausdorff et erreurs PC/BIP en mm mesurés |
 | P1 | Développer la biométrie abdominale M3 (EF-06) | Choix d'image, segmentation et erreur PA en mm évalués |
@@ -22,7 +31,7 @@ Les responsables et les dates seront attribués pendant le cadrage.
 
 ## Jalons indicatifs du cahier des charges
 
-- J1, fin S2 : cadrage et cahier des charges révisé validés.
+- J1, fin S2 : cadrage et cahier des charges v2.0 validés.
 - J2, fin S5 : baselines M1 et M2 mesurées.
 - J3, fin S13 : modules essentiels intégrés et scénario de recette passé.
 - J4, S16 : rapport, présentation et démonstration remis.
@@ -31,6 +40,9 @@ Les semaines sont relatives au début du projet ; aucune date calendaire n'est i
 
 ## Références du dépôt
 
-- [Décision from scratch](decisions/0001-from-scratch.md)
-- [Cahier des charges original](specifications/Cahier_des_charges_FetoVision.pdf)
+- [Cahier des charges v2.0](specifications/Cahier_des_charges_FetoVision_v2.md) ([PDF](specifications/Cahier_des_charges_FetoVision_v2.pdf))
+- [Cahier des charges original (v1.0)](specifications/Cahier_des_charges_FetoVision.pdf)
+- [Décision 0001 : from scratch](decisions/0001-from-scratch.md)
+- [Décision 0002 : interface Streamlit](decisions/0002-interface-streamlit.md)
+- [Catalogue des données](../data/README.md)
 - [Guide de contribution](../CONTRIBUTING.md)

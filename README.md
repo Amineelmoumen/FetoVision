@@ -2,21 +2,25 @@
 
 Suivi de grossesse par vision artificielle sur échographies : identification du plan
 échographique, segmentation de la tête fœtale, biométrie (PC, BIP, DFO), estimation du poids
-fœtal (Hadlock) et courbe de croissance par percentiles.
+fœtal (Hadlock) et courbe de croissance par percentiles. API **FastAPI**, interface praticien
+**Streamlit**, modèles entraînés **from scratch** et servis en ONNX.
 
 Projet Capstone de 5e année, EMSI Marrakech (IIR, option IA & Data).
 
 **Dépôt privé :** [Amineelmoumen/FetoVision](https://github.com/Amineelmoumen/FetoVision).
-Pour travailler en équipe, consultez le [guide de contribution](CONTRIBUTING.md), la
-[feuille de route](docs/ROADMAP.md) et la [décision from scratch](docs/decisions/0001-from-scratch.md).
-Le [cahier des charges original](docs/specifications/Cahier_des_charges_FetoVision.pdf)
-est conservé comme référence ; ses propositions de pré-entraînement sont remplacées par
-la décision explicite du porteur de projet : tous les poids sont initialisés aléatoirement.
+Pour travailler en équipe : [guide de contribution](CONTRIBUTING.md) (pull requests et
+contrôles obligatoires), [feuille de route](docs/ROADMAP.md),
+[cahier des charges v2.0](docs/specifications/Cahier_des_charges_FetoVision_v2.md)
+([PDF](docs/specifications/Cahier_des_charges_FetoVision_v2.pdf)) et décisions
+[0001 from scratch](docs/decisions/0001-from-scratch.md) et
+[0002 Streamlit](docs/decisions/0002-interface-streamlit.md). Le
+[cahier des charges original](docs/specifications/Cahier_des_charges_FetoVision.pdf) (v1.0)
+est conservé tel quel.
 
 > **Règle du projet : aucun modèle pré-entraîné.** Les architectures connues (U-Net, ResNet,
 > EfficientNet, nnU-Net…) sont autorisées, mais leurs poids sont initialisés aléatoirement et
 > entraînés uniquement sur nos données. `fetovision_ai.guard` bloque tout téléchargement de poids
-> et un test vérifie que ce blocage fonctionne.
+> et la CI refuse tout code ou configuration qui en chargerait.
 
 > **Aide à la décision uniquement.** FetoVision ne pose pas de diagnostic : toute mesure et toute
 > interprétation doivent être validées par un médecin.
@@ -25,9 +29,12 @@ la décision explicite du porteur de projet : tous les poids sont initialisés a
 
 1. Double-cliquez sur **`setup_windows.bat`** (10 à 40 minutes : PyTorch CUDA pèse environ 3 Go).
    Aucun droit administrateur n'est nécessaire. Le script détecte le GPU NVIDIA et choisit la
-   bonne version de PyTorch ; sans GPU, il installe la version CPU.
-2. Double-cliquez sur **`download_data.bat`** pour récupérer les jeux publics (environ 2,3 Go).
-3. Double-cliquez sur **`start_all.bat`** : l'API et l'interface s'ouvrent dans le navigateur.
+   bonne version de PyTorch ; sans GPU, il installe la version CPU. Tout est en Python : pas de
+   Node.js à installer.
+2. Double-cliquez sur **`start_all.bat`** : l'API et l'interface s'ouvrent dans le navigateur
+   (http://localhost:8501). Des images de démonstration sont déjà dans `data/sample`.
+3. Pour entraîner les modèles, double-cliquez sur **`download_data.bat`** (jeux publics complets,
+   environ 2,3 Go).
 
 Autres raccourcis : `terminal_fetovision.bat` (terminal avec l'environnement activé),
 `start_tools.bat` (JupyterLab + MLflow). Rapport de vérification : `logs/check_env.txt`.
@@ -35,11 +42,11 @@ Autres raccourcis : `terminal_fetovision.bat` (terminal avec l'environnement act
 ## Linux / macOS
 
 ```bash
-bash scripts/setup_unix.sh            # options : --cpu --skip-frontend --with-data
+bash scripts/setup_unix.sh                          # options : --cpu --with-data
 source .venv/bin/activate
-python scripts/download_data.py
-uvicorn app.main:app --reload --app-dir backend     # API  : http://127.0.0.1:8000/docs
-cd frontend && npm run dev                          # Web  : http://localhost:5173
+uvicorn app.main:app --reload --app-dir backend     # API : http://127.0.0.1:8000/docs
+cd frontend && streamlit run streamlit_app.py       # interface : http://localhost:8501
+python scripts/download_data.py                     # jeux complets, pour l'entraînement
 ```
 
 ## Ce qui est installé
@@ -51,14 +58,24 @@ cd frontend && npm run dev                          # Web  : http://localhost:51
 | Vision et données | OpenCV, scikit-image, pandas, scikit-learn, pydicom, SimpleITK |
 | Export | ONNX + onnxscript, ONNX Runtime (inférence sans PyTorch) |
 | Expériences | MLflow (base SQLite locale `mlruns/`), DVC, JupyterLab |
-| Backend | FastAPI, SQLAlchemy 2 (SQLite en local, PostgreSQL avec Docker), JWT, ReportLab (PDF) |
-| Frontend | React 19, Vite 8, TypeScript, Tailwind CSS 4, Recharts |
-| DevOps | Git, GitHub Actions (`.github/workflows/ci.yml`), Docker Compose |
+| API | FastAPI, SQLAlchemy 2 (SQLite en local, PostgreSQL avec Docker), JWT, ReportLab (PDF) |
+| Interface | Streamlit, Altair (courbes), httpx (client de l'API) |
+| Qualité | GitHub Actions : Ruff, Pytest (dont AppTest Streamlit), Gitleaks, Bandit, pip-audit, Docker Compose |
 
 ## Données
 
-`python scripts/download_data.py` télécharge depuis Zenodo, vérifie les sommes MD5 et reprend
-un téléchargement interrompu. Détail et licences : [`data/README.md`](data/README.md).
+Le dossier [`data/`](data/README.md) rassemble toutes les données du projet :
+
+| Élément | Contenu |
+|---|---|
+| `data/catalog.yaml` | Catalogue de tous les jeux : source, DOI, licence, fichiers et MD5, modules du cahier des charges |
+| `data/metadata/` | Métadonnées officielles (taille du pixel, PC de référence, plans, patientes) |
+| `data/splits/` | Découpages train / val / test **par patiente**, identiques à ceux de l'entraînement |
+| `data/sample/` | Échantillon d'images (CC BY 4.0) pour les tests et la démonstration |
+| `data/MANIFEST.csv` | Origine, licence et MD5 de chaque fichier versionné |
+
+`python scripts/download_data.py` télécharge les jeux complets depuis Zenodo dans `data/raw/`,
+vérifie les sommes MD5 et reprend un téléchargement interrompu.
 
 | Jeu | Rôle dans le projet | Taille |
 |---|---|---|
@@ -106,19 +123,22 @@ nnUNetv2_train 501 2d 0                        # puis folds 1 à 4
 ```
 
 Les découpages train / validation / test sont groupés par patiente partout (pas de fuite de
-données entre images d'une même grossesse).
+données entre images d'une même grossesse) et versionnés dans `data/splits/`.
 
 ## Lancer l'application
 
 | Composant | Commande | Adresse |
 |---|---|---|
 | API | `start_backend.bat` | http://127.0.0.1:8000/docs |
-| Interface | `start_frontend.bat` | http://localhost:5173 |
-| Tout en Docker | `docker compose up --build` | http://localhost:8080 |
+| Interface Streamlit | `start_frontend.bat` | http://localhost:8501 |
+| Les deux | `start_all.bat` | http://localhost:8501 |
+| Tout en Docker (PostgreSQL + API + interface) | `docker compose up --build` | http://localhost:8501 |
 
 L'interface permet de créer des patientes (code pseudonyme uniquement), de saisir les mesures
-d'un examen, de suivre l'estimation du poids fœtal sur les percentiles de Hadlock, d'éditer un
-compte rendu PDF et d'analyser une échographie (PNG, JPG ou DICOM) avec les modèles exportés.
+d'un examen, de suivre l'estimation du poids fœtal sur les percentiles de Hadlock, de
+télécharger un compte rendu PDF et d'analyser une échographie (PNG, JPG ou DICOM, ou une image
+de démonstration de `data/sample`) avec les modèles exportés. Elle ne fait aucun calcul
+clinique : tout passe par l'API (`FETOVISION_API_URL`, défaut http://127.0.0.1:8000).
 
 Authentification des médecins : `AUTH_ENABLED=true` dans `.env`.
 
@@ -129,14 +149,17 @@ FetoVision/
 ├── ai/
 │   ├── configs/            hyperparamètres (YAML)
 │   ├── notebooks/          exploration
-│   ├── src/fetovision_ai/  données, modèles (from scratch), entraînement, export ONNX
+│   ├── src/fetovision_ai/  données, découpages, modèles (from scratch), entraînement, export ONNX
 │   └── tests/
-├── core/fetovision_core/   biométrie, formules cliniques, inférence ONNX (partagé IA + backend)
+├── core/fetovision_core/   biométrie, formules cliniques, inférence ONNX (partagé IA + API)
 ├── backend/app/            API FastAPI : patientes, examens, analyse, rapports PDF
-├── frontend/src/           interface React
-├── scripts/                setup, téléchargement des données, nnU-Net, vérification
+├── frontend/               interface Streamlit (pages, client de l'API, tests)
+├── data/                   catalogue, métadonnées, découpages, échantillon (voir data/README.md)
+├── docs/                   cahier des charges, décisions, feuille de route
+├── scripts/                setup, données, verrous, nnU-Net, vérifications
 ├── requirements/           dépendances (.in) et versions verrouillées (lock-*.txt)
-├── data/  models/          non versionnés (voir leurs README)
+├── tests/                  règles du dépôt (vérifiées par la CI)
+├── models/                 non versionné (voir son README)
 └── docker-compose.yml
 ```
 
@@ -144,20 +167,21 @@ FetoVision/
 |---|---|
 | IA 1 : classification des plans | `ai/src/fetovision_ai/train_classifier.py`, `data/planes.py`, `models/classifiers.py` |
 | IA 2 : segmentation et biométrie | `ai/src/fetovision_ai/train_segmentation.py`, `models/unet.py`, `core/fetovision_core/biometry.py`, nnU-Net |
-| Data et MLOps | `scripts/`, DVC, MLflow, `export_onnx.py`, Docker, CI |
-| Backend | `backend/app/`, `core/fetovision_core/clinical.py` |
-| Frontend | `frontend/src/` |
+| Data et MLOps | `data/`, `scripts/`, DVC, MLflow, `export_onnx.py`, Docker, CI |
+| API | `backend/app/`, `core/fetovision_core/clinical.py` |
+| Interface | `frontend/` |
 
 ## Règles d'équipe
 
-- Une branche par fonctionnalité (`feat/segmentation-attention`, `fix/upload-dicom`…), fusion par
-  pull request : la CI lance les tests et le build de l'interface.
-- Lancer `python -m pytest -q` avant chaque pull request.
+- `main` est protégée : on n'y pousse jamais directement. Une branche par changement
+  (`feat/segmentation-attention`, `fix/upload-dicom`…), puis une pull request relue par un autre
+  membre. La fusion exige la vérification **CI OK** (détail dans [CONTRIBUTING.md](CONTRIBUTING.md)).
+- Avant chaque pull request : `ruff check .` et `python -m pytest -q`.
 - Jamais de poids pré-entraînés, jamais de données de patientes réelles dans Git.
 - Toute image clinique réelle doit être anonymisée ; son usage suppose un accord écrit et une
   déclaration à la CNDP (loi 09-08).
-- Modifier une dépendance : éditer `requirements/*.in`, régénérer les `lock-*.txt` (commande en
-  tête du fichier) et le signaler à l'équipe.
+- Modifier une dépendance : éditer `requirements/*.in`, lancer `python scripts/update_locks.py`
+  et committer les verrous avec le `.in` (la CI vérifie qu'ils sont à jour).
 
 ## Dépannage
 
@@ -166,6 +190,7 @@ FetoVision/
 | Le GPU n'est pas utilisé | Mettre à jour le pilote NVIDIA, puis relancer `setup_windows.bat` |
 | Mémoire GPU insuffisante | Réduire `train.batch_size`, ou `data.height=192 data.width=288` pour HC18 |
 | `nnUNet_raw` non défini | Ouvrir un nouveau terminal après le setup (variables utilisateur Windows) |
-| L'interface affiche « API injoignable » | Lancer `start_backend.bat` |
+| L'interface affiche « API injoignable » | Lancer `start_backend.bat` (ou vérifier `FETOVISION_API_URL`) |
 | Analyse : « Aucun modèle ONNX » | Entraîner, exporter, puis cliquer sur « Recharger les modèles » |
+| La CI échoue sur une pull request | Ouvrir le job en rouge : chaque vérification explique la correction attendue |
 | Repartir de zéro | Supprimer `.venv` puis relancer `setup_windows.bat` |
