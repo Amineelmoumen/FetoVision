@@ -16,7 +16,8 @@ htmlcov/
 .vscode/
 .idea/
 
-# Données (trop volumineuses / sensibles : versionnées avec DVC si besoin)
+# Données : seuls data/catalog.yaml, data/MANIFEST.csv, data/metadata, data/splits et data/sample
+# sont versionnés (voir data/README.md) ; le reste est trop volumineux ou sensible
 data/raw/
 data/processed/
 data/downloads/
@@ -47,9 +48,8 @@ mlartifacts/
 logs/
 *.log
 
-# Frontend
-frontend/node_modules/
-frontend/dist/
+# Interface Streamlit : secrets locaux
+**/.streamlit/secrets.toml
 
 # Système
 .DS_Store

@@ -1,5 +1,5 @@
 # Dépendances verrouillées de l'image Docker du backend (Linux, Python 3.12) - FICHIER GÉNÉRÉ.
-# uv pip compile requirements/docker.in --python-version 3.12 --python-platform x86_64-unknown-linux-gnu -o backend/requirements.txt
+# Régénération : python scripts/update_locks.py (versions alignées sur requirements/lock-linux.txt)
 annotated-doc==0.0.5
     # via fastapi
 annotated-types==0.8.0
@@ -62,7 +62,7 @@ pillow==12.3.0
     # via reportlab
 pluggy==1.6.0
     # via pytest
-protobuf==7.36.2
+protobuf==6.33.6
     # via onnxruntime
 psycopg==3.3.6
     # via -r requirements/backend.in

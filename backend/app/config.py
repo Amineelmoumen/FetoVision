@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     allow_registration: bool = True
     jwt_secret: str = "dev-secret-fetovision-a-changer-en-production-0000"
     jwt_expire_minutes: int = 480
-    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    cors_origins: str = "http://localhost:8501,http://127.0.0.1:8501"
     max_upload_mb: int = 25
 
     @property

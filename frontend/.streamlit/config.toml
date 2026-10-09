@@ -1,0 +1,18 @@
+# Interface FetoVision : lu par « streamlit run » lancé depuis le dossier frontend/.
+
+[theme]
+base = "light"
+primaryColor = "#0f6e6a"            # sarcelle : références et actions
+backgroundColor = "#f5f7f6"         # papier clinique
+secondaryBackgroundColor = "#ffffff"
+textColor = "#1b2a2f"               # encre ardoise
+
+[server]
+headless = true
+maxUploadSize = 25                  # Mo, comme MAX_UPLOAD_MB côté API
+
+[browser]
+gatherUsageStats = false            # aucune statistique d'usage envoyée
+
+[client]
+toolbarMode = "minimal"

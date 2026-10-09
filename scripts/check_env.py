@@ -63,8 +63,8 @@ def main() -> int:
 
     out("\n-- Paquets Python")
     essentials = ["torch", "torchvision", "monai", "nnunetv2", "cv2", "numpy", "pandas", "sklearn",
-                  "onnx", "onnxruntime", "fastapi", "sqlalchemy", "reportlab", "fetovision_core",
-                  "fetovision_ai"]
+                  "onnx", "onnxruntime", "fastapi", "sqlalchemy", "reportlab", "streamlit", "altair", "httpx",
+                  "fetovision_core", "fetovision_ai"]
     optional = ["mlflow", "dvc", "pydicom", "SimpleITK", "pytorch_grad_cam", "torchmetrics", "jupyterlab"]
     for name in essentials + optional:
         v = version_of(name)
@@ -125,11 +125,15 @@ def main() -> int:
         val = os.environ.get(var)
         out(f"  {var:20s} {val or 'non défini (ouvrez un nouveau terminal après le setup)'}")
 
-    out("\n-- Données (data/raw)")
+    out("\n-- Données (data/raw : jeux complets, data/sample : échantillon versionné)")
     for name, rel in (("HC18", "data/raw/hc18"), ("FETAL_PLANES_DB", "data/raw/fetal_planes_db"),
                       ("Afrique", "data/raw/africa"), ("ACOUSLIC-AI", "data/raw/acouslic")):
         ready = (ROOT / rel / ".complete").exists()
         out(f"  {'OK ' if ready else '-- '}{name:16s} {'prêt' if ready else 'absent (scripts/download_data.py)'}")
+    sample = sorted((ROOT / "data" / "sample").rglob("*.png"))
+    out(f"  {'OK ' if sample else '!! '}{'échantillon':16s} {len(sample)} images dans data/sample")
+    if not sample:
+        problems.append("échantillon data/sample absent (git pull, ou scripts/build_data_sample.py)")
 
     out("\n-- Modèles exportés (models/onnx)")
     for name in ("planes.onnx", "hc18_unet.onnx"):
@@ -137,13 +141,10 @@ def main() -> int:
         out(f"  {'OK ' if exists else '-- '}{name:16s} {'présent' if exists else 'pas encore entraîné'}")
 
     out("\n-- Outils")
-    for label, cmd in (("git", ["git", "--version"]), ("node", ["node", "--version"]),
-                       ("npm", ["npm", "--version"]), ("docker", ["docker", "--version"]),
+    for label, cmd in (("git", ["git", "--version"]), ("docker", ["docker", "--version"]),
                        ("nvidia-smi", ["nvidia-smi", "--query-gpu=name,driver_version", "--format=csv,noheader"])):
         v = tool_version(cmd)
         out(f"  {'OK ' if v else '-- '}{label:11s} {v or 'absent'}")
-    frontend_ready = (ROOT / "frontend" / "node_modules").is_dir()
-    out(f"  {'OK ' if frontend_ready else '-- '}frontend    {'dépendances installées' if frontend_ready else 'npm install à faire'}")
 
     out("\n" + "=" * 64)
     if problems:
