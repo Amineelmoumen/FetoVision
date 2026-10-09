@@ -66,6 +66,20 @@ vulnérabilités des dépendances (`pip-audit`) tourne aussi chaque semaine.
 - Consigner les expériences et métriques dans MLflow. Les poids et les jeux complets restent
   hors Git ; les modèles exportés (`models/onnx`) se partagent par DVC ou l'espace de l'équipe.
 
+## Entraîner sur un GPU gratuit (Kaggle ou Colab)
+
+Sans GPU NVIDIA, le notebook `ai/notebooks/02_entrainement_gpu_colab_kaggle.ipynb` lance les
+mêmes scripts sur un GPU gratuit. Il clone le dépôt avec un jeton GitHub rangé dans le secret
+`GITHUB_TOKEN` du notebook :
+
+- propriétaire du dépôt : jeton *fine-grained* limité à `FetoVision`, *Contents* en lecture seule ;
+- contributeur : jeton *classic*, portée `repo`, expiration courte (GitHub refuse les jetons
+  *fine-grained* sur le dépôt d'un autre compte).
+
+Un jeton ne se colle jamais dans un message, un fichier ou une cellule : uniquement dans les
+secrets Kaggle ou Colab. Un jeton exposé se révoque aussitôt. Les étapes complètes sont dans
+l'introduction du notebook.
+
 ## Données
 
 - Le catalogue `data/catalog.yaml` décrit tous les jeux ; `data/README.md` en est la version
