@@ -114,6 +114,10 @@ Les paramètres sont dans `ai/configs/*.yaml` et se surchargent en ligne de comm
 matrices de confusion dans `models/<tâche>/<modèle>-<date>/`, et les suit dans MLflow
 (`start_tools.bat`, puis http://127.0.0.1:5000).
 
+**Sans GPU NVIDIA** : `ai/notebooks/02_entrainement_gpu_colab_kaggle.ipynb` lance les mêmes
+entraînements sur le GPU gratuit de Google Colab ou de Kaggle (mode d'emploi en tête du notebook),
+puis on exporte en ONNX en local.
+
 **nnU-Net (référence forte, from scratch)** :
 
 ```bash
@@ -188,6 +192,7 @@ FetoVision/
 | Problème | Solution |
 |---|---|
 | Le GPU n'est pas utilisé | Mettre à jour le pilote NVIDIA, puis relancer `setup_windows.bat` |
+| Pas de GPU NVIDIA | Entraîner sur Colab ou Kaggle : `ai/notebooks/02_entrainement_gpu_colab_kaggle.ipynb` |
 | Mémoire GPU insuffisante | Réduire `train.batch_size`, ou `data.height=192 data.width=288` pour HC18 |
 | `nnUNet_raw` non défini | Ouvrir un nouveau terminal après le setup (variables utilisateur Windows) |
 | L'interface affiche « API injoignable » | Lancer `start_backend.bat` (ou vérifier `FETOVISION_API_URL`) |
