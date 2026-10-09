@@ -2,15 +2,14 @@
 setlocal
 cd /d "%~dp0frontend"
 title FetoVision - interface
-rem Node.js portable installe par le setup si la version du systeme etait trop ancienne
-if exist "%~dp0.tools\node\node.exe" set "PATH=%~dp0.tools\node;%PATH%"
-if not exist "node_modules" (
-  echo Dependances absentes : lancez d'abord setup_windows.bat
+if not exist "%~dp0.venv\Scripts\python.exe" (
+  echo Environnement absent : lancez d'abord setup_windows.bat
   pause
   exit /b 1
 )
-echo  Interface FetoVision : http://localhost:5173
+echo  Interface FetoVision (Streamlit) : http://localhost:8501
+echo  L'API doit tourner en parallele : start_backend.bat
 echo  (Ctrl+C pour arreter)
 echo.
-call npm run dev
+"%~dp0.venv\Scripts\python.exe" -m streamlit run streamlit_app.py --server.address 127.0.0.1 --server.port 8501
 pause

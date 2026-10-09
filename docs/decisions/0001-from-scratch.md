@@ -13,8 +13,9 @@ checkpoint tiers ne sert de point de départ.
 
 Cette décision remplace les propositions de pré-entraînement du cahier des charges
 original, notamment OS6 et les sections 8.6 et 9.2. Le PDF original est conservé sans
-modification pour assurer la traçabilité. Une révision du cahier des charges devra aligner
-OS6 sur une comparaison d'architectures entraînées from scratch.
+modification pour assurer la traçabilité. La version 2.0 du cahier des charges
+(`docs/specifications/Cahier_des_charges_FetoVision_v2.md`) aligne OS6 sur une comparaison
+d'architectures entraînées from scratch.
 
 ## Application dans le code
 
@@ -23,6 +24,8 @@ OS6 sur une comparaison d'architectures entraînées from scratch.
   `pretrained=False` à l'entraînement.
 - Garde-fou `fetovision_ai.guard.enforce_from_scratch()` conservé.
 - Tests du blocage des téléchargements et du fonctionnement des architectures conservés.
+- Contrôle statique à chaque pull request (`tests/test_project_rules.py`, job « Règles
+  FetoVision ») : code, notebooks, scripts et configurations ne doivent charger aucun poids.
 
 Le garde-fou couvre les fonctions de téléchargement des bibliothèques déjà importées ;
 la revue de code reste nécessaire pour contrôler les chargements directs de fichiers locaux

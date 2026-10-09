@@ -1,2 +1,3 @@
-node_modules
-dist
+tests
+**/__pycache__
+**/.pytest_cache

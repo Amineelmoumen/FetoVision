@@ -7,3 +7,5 @@
 *.pdf binary
 *.onnx binary
 *.pt binary
+# Métadonnées officielles recopiées octet pour octet (MD5 vérifiés par la CI) : pas de conversion
+data/metadata/** -text

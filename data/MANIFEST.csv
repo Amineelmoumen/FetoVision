@@ -1,0 +1,25 @@
+path,dataset,kind,source,license,md5,bytes,label,pixel_size_mm,hc_mm,patient,split
+metadata/africa/African_planes_database.csv,africa,metadata,Zenodo_dataset.tar.xz:Zenodo_dataset/African_planes_database.csv,CC BY 4.0,9cfa98c390205c15ad8b2363d59d6773,20901,,,,,
+metadata/hc18/test_set_pixel_size.csv,hc18,metadata,test_set_pixel_size.csv,CC BY 4.0,8476dc198cc6542f26c57e87faeee033,9096,,,,,
+metadata/hc18/training_set_pixel_size_and_HC.csv,hc18,metadata,training_set_pixel_size_and_HC.csv,CC BY 4.0,c0761518fece2bd2d2ad4218f2cd9777,33688,,,,,
+metadata/planes/FETAL_PLANES_DB_data.csv,planes,metadata,FETAL_PLANES_ZENODO.zip:FETAL_PLANES_DB_data.csv,CC BY 4.0,999b8cb896575d50265b492b5e70ff1f,909943,,,,,
+sample/africa/patient004_DZA_plane0.png,africa,image,Zenodo_dataset.tar.xz:Zenodo_dataset/Algeria/patient004_DZA_plane0.png,CC BY 4.0,52549b29bf61d43fb9987c8297698063,91179,Fetal abdomen,,,4,external
+sample/africa/patient004_DZA_plane1.png,africa,image,Zenodo_dataset.tar.xz:Zenodo_dataset/Algeria/patient004_DZA_plane1.png,CC BY 4.0,aeb8de6dd65b610be056a6f7137ebcc7,93076,Fetal brain,,,4,external
+sample/africa/patient004_DZA_plane2.png,africa,image,Zenodo_dataset.tar.xz:Zenodo_dataset/Algeria/patient004_DZA_plane2.png,CC BY 4.0,c6187c346f7d1cb1d3dd24a016d03c48,95684,Fetal femur,,,4,external
+sample/africa/patient023_MWI_plane3.png,africa,image,Zenodo_dataset.tar.xz:Zenodo_dataset/Malawi/patient023_MWI_plane3.png,CC BY 4.0,c22c418f06002e2705aac178669ced62,80869,Fetal thorax,,,23,external
+sample/hc18/008_HC.png,hc18,image,training_set.zip:training_set/008_HC.png,CC BY 4.0,335d1e56d278fc3d7c635a225ff83c44,121649,Fetal brain,0.0776550862,62.10,008,test
+sample/hc18/008_HC_Annotation.png,hc18,annotation,training_set.zip:training_set/008_HC_Annotation.png,CC BY 4.0,bda7efd3a091ffcad50bba71bf79266a,2244,Fetal brain,0.0776550862,62.10,008,test
+sample/hc18/239_HC.png,hc18,image,training_set.zip:training_set/239_HC.png,CC BY 4.0,53ecbcd77ff745ec1ff3591e7fdc7942,144124,Fetal brain,0.106408152,168.93,239,test
+sample/hc18/239_HC_Annotation.png,hc18,annotation,training_set.zip:training_set/239_HC_Annotation.png,CC BY 4.0,25da281a0c27e96ce5c37af16d35b5e3,3933,Fetal brain,0.106408152,168.93,239,test
+sample/hc18/437_HC.png,hc18,image,training_set.zip:training_set/437_HC.png,CC BY 4.0,2e6100392a86ab696beab922fe5c4140,137912,Fetal brain,0.11311189,181.23,437,test
+sample/hc18/437_HC_Annotation.png,hc18,annotation,training_set.zip:training_set/437_HC_Annotation.png,CC BY 4.0,831fec5fa89984b3fb82023e8e3f9ed5,3657,Fetal brain,0.11311189,181.23,437,test
+sample/hc18/801_HC.png,hc18,image,training_set.zip:training_set/801_HC.png,CC BY 4.0,63cc0dcf245c2c7b79ae3c44baf8eda7,75597,Fetal brain,0.296851326,329.26,801,test
+sample/hc18/801_HC_Annotation.png,hc18,annotation,training_set.zip:training_set/801_HC_Annotation.png,CC BY 4.0,bd519842d5926832e54bf074773f5c7e,2898,Fetal brain,0.296851326,329.26,801,test
+sample/planes/Patient00416_Plane4_1_of_1.png,planes,image,FETAL_PLANES_ZENODO.zip:Images/Patient00416_Plane4_1_of_1.png,CC BY 4.0,206e45c15d4f00d7a78c862a96d8ca8a,200713,Maternal cervix,,,416,test
+sample/planes/Patient01423_Plane6_1_of_2.png,planes,image,FETAL_PLANES_ZENODO.zip:Images/Patient01423_Plane6_1_of_2.png,CC BY 4.0,e5f9782507d5dfc0c7fc53588ce7a78d,112954,Fetal thorax,,,1423,test
+sample/planes/Patient01487_Plane5_1_of_1.png,planes,image,FETAL_PLANES_ZENODO.zip:Images/Patient01487_Plane5_1_of_1.png,CC BY 4.0,d202837a3dace3fec5a2cc79934220d2,238010,Fetal femur,,,1487,test
+sample/planes/Patient01535_Plane2_2_of_3.png,planes,image,FETAL_PLANES_ZENODO.zip:Images/Patient01535_Plane2_2_of_3.png,CC BY 4.0,800ced25765fc3045953f777a26240a5,258348,Fetal abdomen,,,1535,test
+sample/planes/Patient01630_Plane1_1_of_3.png,planes,image,FETAL_PLANES_ZENODO.zip:Images/Patient01630_Plane1_1_of_3.png,CC BY 4.0,51063cc3b244fe2439f66b76d611fa47,87134,Other,,,1630,test
+sample/planes/Patient01679_Plane3_3_of_9.png,planes,image,FETAL_PLANES_ZENODO.zip:Images/Patient01679_Plane3_3_of_9.png,CC BY 4.0,bb9fbd076c68514c696c47533262dd82,231692,Fetal brain,,,1679,test
+splits/hc18.csv,hc18,split,"grouped_split, ai/configs/hc18_segmentation.yaml",CC BY 4.0,6138098c23b3de39f590fa59f9dfb4b8,20746,,,,,
+splits/planes.csv,planes,split,"patient_split, ai/configs/planes_classifier.yaml",CC BY 4.0,c34dc56c94ac582c503da6fba1874bc2,461890,,,,,

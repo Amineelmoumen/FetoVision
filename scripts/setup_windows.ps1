@@ -2,21 +2,20 @@
   FetoVision - installation de l'environnement de developpement (Windows 10/11)
 
   Usage : double-clic sur setup_windows.bat (recommande), ou
-    powershell -ExecutionPolicy Bypass -File scripts\setup_windows.ps1 [-Cpu] [-SkipFrontend] [-WithData]
+    powershell -ExecutionPolicy Bypass -File scripts\setup_windows.ps1 [-Cpu] [-WithData]
 
   Ce que fait le script (sans droits administrateur, relancable sans risque) :
     1. recupere uv (gestionnaire Python rapide) dans .tools\uv si absent
     2. installe Python 3.12 (gere par uv) et cree l'environnement .venv
     3. detecte le GPU NVIDIA et installe PyTorch avec la bonne version CUDA (sinon CPU)
-    4. installe les dependances verrouillees (requirements\lock-windows.txt) + le projet
+    4. installe les dependances verrouillees (requirements\lock-windows.txt : IA, API FastAPI,
+       interface Streamlit) + le projet
     5. configure nnU-Net (variables utilisateur), .env, noyau Jupyter
-    6. installe le frontend (Node.js portable dans .tools\node si besoin)
-    7. initialise Git + DVC, lance les tests et ecrit logs\check_env.txt
+    6. initialise Git + DVC, lance les tests et ecrit logs\check_env.txt
   Journal complet : logs\setup.log
 #>
 param(
     [switch]$Cpu,
-    [switch]$SkipFrontend,
     [switch]$WithData,
     [string]$PythonVersion = "3.12"
 )
@@ -152,41 +151,6 @@ function Get-GitEmail([string]$Git) {
     return "$email".Trim()
 }
 
-function Test-NodeVersion([string]$Version) {
-    $v = [version]($Version.Trim().TrimStart("v"))
-    return (($v.Major -eq 20 -and $v.Minor -ge 19) -or ($v.Major -eq 22 -and $v.Minor -ge 12) -or $v.Major -ge 23)
-}
-
-function Get-Npm {
-    $node = Get-Command node -ErrorAction SilentlyContinue
-    if ($node) {
-        $version = (& $node.Source --version)
-        if (Test-NodeVersion $version) {
-            Log "Node.js $version detecte."
-            $npm = Get-Command npm.cmd -ErrorAction SilentlyContinue
-            if ($npm) { return $npm.Source }
-        } else {
-            Log "Node.js $version trop ancien pour Vite 8 (20.19+ ou 22.12+ requis) : Node portable." "Yellow"
-        }
-    }
-    $dir = Join-Path $Tools "node"
-    $npmLocal = Join-Path $dir "npm.cmd"
-    if (-not (Test-Path $npmLocal)) {
-        $index = Invoke-RestMethod "https://nodejs.org/dist/index.json"
-        $lts = $index | Where-Object { $_.lts -and ($_.files -contains "win-x64-zip") } | Select-Object -First 1
-        $name = "node-$($lts.version)-win-x64"
-        Log "Telechargement de Node.js $($lts.version) LTS portable dans .tools\node..."
-        $zip = Join-Path $env:TEMP "$name.zip"
-        Invoke-WebRequest -UseBasicParsing -Uri "https://nodejs.org/dist/$($lts.version)/$name.zip" -OutFile $zip
-        Expand-Archive -Path $zip -DestinationPath $Tools -Force
-        Remove-Item $zip -Force
-        if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
-        Rename-Item -Path (Join-Path $Tools $name) -NewName "node"
-    }
-    $env:Path = "$dir;$env:Path"
-    return $npmLocal
-}
-
 function New-Secret {
     $bytes = New-Object byte[] 32
     [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
@@ -256,14 +220,6 @@ try {
     }
     $null = Invoke-Logged $Py @("-m", "ipykernel", "install", "--user", "--name", "fetovision", "--display-name", "Python (FetoVision)")
 
-    if (-not $SkipFrontend) {
-        Step "Frontend (React + Vite)"
-        $Npm = Get-Npm
-        Push-Location (Join-Path $Root "frontend")
-        try { Run $Npm @("install", "--no-fund", "--no-audit") } finally { Pop-Location }
-        $Summary["Frontend"] = "ok"
-    }
-
     Step "Git et DVC"
     $git = Get-Command git -ErrorAction SilentlyContinue
     if (-not $git) {
@@ -273,7 +229,7 @@ try {
         $null = Invoke-Logged $Py @("-m", "dvc", "init", "-q")
         if (Get-GitEmail $git.Source) {
             Run $git.Source @("add", "-A")
-            Run $git.Source @("commit", "-q", "-m", "Initialisation du projet FetoVision", "-m", "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`nClaude-Session: https://claude.ai/code/session_01FY4XVuV75NrNNRkgaTFwrw")
+            Run $git.Source @("commit", "-q", "-m", "Initialisation du projet FetoVision")
             Log "Depot Git cree avec un premier commit."
         } else {
             Log "Depot Git cree. Configurez votre identite (git config --global user.name / user.email) puis faites le premier commit." "Yellow"

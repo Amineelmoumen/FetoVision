@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # FetoVision - installation de l'environnement (Linux / macOS)
 #
-#   bash scripts/setup_unix.sh [--cpu] [--skip-frontend] [--with-data]
+#   bash scripts/setup_unix.sh [--cpu] [--with-data]
 #
 # Variables utiles :
 #   PYTHON_VERSION=3.12               version de Python de l'environnement
@@ -18,12 +18,10 @@ exec > >(tee -a "$LOG") 2>&1
 
 PYV="${PYTHON_VERSION:-3.12}"
 BACKEND="${FETOVISION_TORCH_BACKEND:-auto}"
-SKIP_FRONT=0
 WITH_DATA=0
 for arg in "$@"; do
   case "$arg" in
     --cpu) BACKEND=cpu ;;
-    --skip-frontend) SKIP_FRONT=1 ;;
     --with-data) WITH_DATA=1 ;;
     *) echo "Option inconnue : $arg"; exit 2 ;;
   esac
@@ -70,11 +68,11 @@ else:
     print("torch", torch.__version__, "| CPU uniquement")
 EOF
 
-step "Dépendances Python"
+step "Dépendances Python (IA, API FastAPI, interface Streamlit)"
 if [ "$(uname -s)" = "Linux" ] && [ "$(uname -m)" = "x86_64" ] && [ "$PYV" = "3.12" ]; then
   "$UV" pip install --python "$PY" --no-deps -r requirements/lock-linux.txt
 else
-  "$UV" pip install --python "$PY" -r requirements/ai.in -r requirements/backend.in
+  "$UV" pip install --python "$PY" -r requirements/ai.in -r requirements/backend.in -r requirements/frontend.in
 fi
 "$UV" pip install --python "$PY" --no-deps -e .
 
@@ -98,34 +96,13 @@ if [ ! -f .env ]; then
 fi
 "$PY" -m ipykernel install --user --name fetovision --display-name "Python (FetoVision)" || true
 
-if [ "$SKIP_FRONT" = 0 ]; then
-  step "Frontend (React + Vite)"
-  node_ok() {
-    command -v node >/dev/null 2>&1 || return 1
-    node -e 'const [a,b]=process.versions.node.split(".").map(Number); process.exit((a===20&&b>=19)||(a===22&&b>=12)||a>=23?0:1)'
-  }
-  if ! node_ok; then
-    echo "Node.js absent ou trop ancien (20.19+ ou 22.12+) : installation portable dans .tools/node"
-    OS="$(uname -s | tr '[:upper:]' '[:lower:]')"
-    ARCH="$(uname -m)"; [ "$ARCH" = "x86_64" ] && ARCH=x64; [ "$ARCH" = "aarch64" ] && ARCH=arm64
-    VERSION="$(curl -s https://nodejs.org/dist/index.json | "$PY" -c 'import json,sys; print(next(r["version"] for r in json.load(sys.stdin) if r["lts"]))')"
-    curl -sL "https://nodejs.org/dist/$VERSION/node-$VERSION-$OS-$ARCH.tar.xz" | tar -xJ -C .tools
-    rm -rf .tools/node && mv ".tools/node-$VERSION-$OS-$ARCH" .tools/node
-    export PATH="$ROOT/.tools/node/bin:$PATH"
-  fi
-  echo "Node.js $(node --version)"
-  (cd frontend && npm install --no-fund --no-audit)
-fi
-
 step "Git et DVC"
 if command -v git >/dev/null 2>&1 && [ ! -d .git ]; then
   git init -q -b main
   "$PY" -m dvc init -q || true
   if [ -n "$(git config user.email || true)" ]; then
     git add -A
-    git commit -q -m "Initialisation du projet FetoVision" \
-      -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01FY4XVuV75NrNNRkgaTFwrw"
+    git commit -q -m "Initialisation du projet FetoVision"
     echo "Dépôt Git créé avec un premier commit."
   else
     echo "Dépôt Git créé : configurez git user.name / user.email puis faites le premier commit."

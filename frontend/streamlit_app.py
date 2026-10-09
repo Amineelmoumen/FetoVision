@@ -1,0 +1,58 @@
+"""FetoVision - interface Streamlit pour les praticiens.
+
+    streamlit run streamlit_app.py           # depuis frontend/ (ou start_frontend.bat)
+
+L'interface appelle l'API FastAPI (start_backend.bat) à l'adresse FETOVISION_API_URL
+(défaut : http://127.0.0.1:8000). Elle ne fait aucun calcul clinique elle-même.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+import streamlit as st
+
+from fetovision_ui import session
+from fetovision_ui.api import ApiError, api_url
+
+HERE = Path(__file__).resolve().parent
+MODEL_NAMES = {"planes": "plans", "head": "tête"}
+
+st.set_page_config(page_title="FetoVision", page_icon=":material/pregnancy:", layout="wide")
+st.logo(str(HERE / "static" / "logo.svg"), size="large")
+
+api = session.client()
+try:
+    health, offline = api.health(), None
+except ApiError as exc:
+    health, offline = None, exc
+
+if health and health["auth_enabled"] and not session.logged_in():
+    pages = [st.Page("views/connexion.py", title="Connexion", icon=":material/login:")]
+else:
+    pages = [
+        st.Page("views/patientes.py", title="Patientes", icon=":material/groups:", default=True),
+        st.Page("views/dossier.py", title="Dossier patiente", icon=":material/folder_shared:", url_path="dossier"),
+        st.Page("views/analyse.py", title="Analyser une échographie", icon=":material/image_search:",
+                url_path="analyse"),
+    ]
+page = st.navigation(pages)
+
+with st.sidebar:
+    if offline is not None:
+        st.error(f"API injoignable ({api_url()}). Lancez start_backend.bat puis rechargez la page.",
+                 icon=":material/cloud_off:")
+    elif health:
+        models = ", ".join(MODEL_NAMES.get(m, m) for m in health["models"]) or "aucun"
+        st.caption(f":green[●] API connectée ({health['database_backend']}) · modèles : {models}")
+    st.caption("Aide à la décision : toute mesure et toute interprétation doivent être validées par un médecin.")
+    if health and health["auth_enabled"] and session.logged_in():
+        if st.button("Se déconnecter", icon=":material/logout:", type="tertiary"):
+            session.logout()
+            st.rerun()
+
+if offline is not None:
+    st.title("FetoVision")
+    st.error(offline.message, icon=":material/cloud_off:")
+    st.stop()
+
+page.run()

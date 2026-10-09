@@ -10,14 +10,15 @@ cd FetoVision
 git switch -c feat/ma-fonctionnalite
 ```
 
-La branche `main` contient la base commune. Chaque changement passe par une branche
-`feat/...`, `fix/...` ou `docs/...`, puis une pull request vers `main`.
+La branche `main` contient la base commune et elle est **protégée** : personne n'y pousse
+directement. Chaque changement passe par une branche `feat/...`, `fix/...` ou `docs/...`, puis
+une pull request vers `main`.
 
 ## Préparer l'environnement
 
-Sous Windows, lancer `setup_windows.bat`. Le script installe Python 3.12, les dépendances
-verrouillées et le frontend ; il peut télécharger plusieurs gigaoctets pour PyTorch.
-Ouvrir ensuite `terminal_fetovision.bat` pour utiliser l'environnement activé.
+Sous Windows, lancer `setup_windows.bat`. Le script installe Python 3.12 et les dépendances
+verrouillées (IA, API FastAPI, interface Streamlit) ; il peut télécharger plusieurs gigaoctets
+pour PyTorch. Ouvrir ensuite `terminal_fetovision.bat` pour utiliser l'environnement activé.
 
 Sous Linux ou macOS :
 
@@ -26,28 +27,32 @@ bash scripts/setup_unix.sh
 source .venv/bin/activate
 ```
 
-Le téléchargement des données est une étape distincte : `download_data.bat` sous Windows,
-ou `python scripts/download_data.py`. Les tests synthétiques n'en ont pas besoin.
-Voir le [README](README.md) pour lancer le backend, le frontend et les entraînements.
+Le téléchargement des jeux complets est une étape distincte : `download_data.bat` sous Windows,
+ou `python scripts/download_data.py`. Les tests n'en ont pas besoin (données synthétiques et
+échantillon versionné dans `data/sample`). Voir le [README](README.md) pour lancer l'API,
+l'interface et les entraînements.
 
-## Vérifier avant une pull request
+## Fusionner dans `main`
 
-Depuis la racine, dans l'environnement Python activé :
+Une pull request ne peut être fusionnée que si :
 
-```bash
-python -m pytest -q
-```
+1. un autre membre l'a **relue et approuvée** (une approbation ; un nouveau commit l'annule) ;
+2. la vérification **CI OK** est verte : elle échoue dès qu'un des contrôles ci-dessous échoue ;
+3. toutes les conversations de revue sont résolues.
 
-Pour l'interface :
+Fusionner avec **Squash and merge** : un commit propre par pull request dans `main`.
 
-```bash
-cd frontend
-npm ci
-npm run build
-```
+| Contrôle (job GitHub Actions) | Ce qu'il vérifie | Corriger en local |
+|---|---|---|
+| Lint (Ruff) | Erreurs Python courantes : noms indéfinis, imports inutiles, pièges classiques, appels bloquants dans l'API | `ruff check .` (souvent `ruff check --fix .`) |
+| Règles FetoVision | Aucun poids pré-entraîné (code, notebooks, configurations) ; ni poids, ni images médicales hors `data/sample`, ni base locale, ni secret, ni archive dans Git ; notebooks sans sorties ; `data/` conforme à `data/MANIFEST.csv` ; verrous à jour | `python -m pytest tests/test_project_rules.py -q` : chaque échec indique la correction |
+| Tests Python (IA, API, interface) | Tous les tests, dont l'entraînement synthétique de bout en bout, l'API, les pages Streamlit contre la vraie API, les découpages par patiente et la biométrie sur l'échantillon réel | `python -m pytest -q` |
+| Secrets (Gitleaks) | Aucun mot de passe, jeton ou clé dans les commits de la pull request | `gitleaks git --config .gitleaks.toml .` ; un secret poussé doit être **révoqué**, pas seulement effacé |
+| Sécurité du code (Bandit) | Analyse statique de sécurité du code Python (sévérité moyenne ou haute) | `bandit -c pyproject.toml -r core ai/src backend/app frontend scripts --severity-level medium` |
+| Images Docker et démo | Construction des images, démarrage de PostgreSQL + API + interface, parcours de démonstration (patiente, examen, courbe, PDF, analyse) | `docker compose up -d --build --wait` puis `python scripts/smoke_test_stack.py` |
 
-GitHub Actions exécute ces vérifications sur les pull requests et les commits de `main`.
-Le test `test_guard_and_models.py` vérifie notamment le blocage des poids pré-entraînés.
+Les pull requests qui ne touchent que la documentation sautent les tests longs. Un audit des
+vulnérabilités des dépendances (`pip-audit`) tourne aussi chaque semaine.
 
 ## Règles d'entraînement
 
@@ -57,9 +62,20 @@ Le test `test_guard_and_models.py` vérifie notamment le blocage des poids pré-
   fondation pré-entraînés et les checkpoints tiers ne le sont pas.
 - La reprise d'un checkpoint entraîné par l'équipe depuis une initialisation aléatoire
   est autorisée si sa provenance, sa configuration et ses données sont documentées.
-- Conserver les graines, les configurations et les découpages par patiente.
-- Consigner les expériences et métriques dans MLflow. Les poids et données restent
-  hors Git ; leur stockage et leur éventuel suivi DVC se définissent séparément.
+- Conserver les graines, les configurations et les découpages par patiente (`data/splits/`).
+- Consigner les expériences et métriques dans MLflow. Les poids et les jeux complets restent
+  hors Git ; les modèles exportés (`models/onnx`) se partagent par DVC ou l'espace de l'équipe.
+
+## Données
+
+- Le catalogue `data/catalog.yaml` décrit tous les jeux ; `data/README.md` en est la version
+  lisible. Ajouter un jeu : mettre à jour les deux dans la même pull request.
+- `data/metadata`, `data/splits`, `data/sample` et `data/MANIFEST.csv` sont produits par
+  `python scripts/build_data_sample.py`, jamais modifiés à la main. Sur une branche, le workflow
+  **Données** (onglet Actions) les régénère et les committe quand le catalogue, le script ou le
+  code de découpage changent.
+- Changer de découpage (graine, fractions) se justifie dans la pull request : la CI compare le
+  découpage calculé par le code à celui versionné.
 
 ## Contenu des commits
 
@@ -69,7 +85,8 @@ Vérifier `git status` et `git diff --cached` avant chaque commit.
 
 Décrire dans la pull request le problème traité, le résultat et les vérifications
 effectuées. Relier la tâche ou l'exigence concernée (par exemple `EF-05`).
-Modifier les dépendances dans `requirements/*.in`, régénérer les fichiers de verrouillage
-suivant leurs instructions et conserver `frontend/package-lock.json` à jour.
+Modifier les dépendances dans `requirements/*.in`, puis régénérer tous les verrous avec
+`python scripts/update_locks.py` (développement Linux et Windows, images Docker) et committer
+le tout ensemble.
 
-Les rôles et accès des membres de l'équipe seront attribués par le propriétaire du dépôt.
+Les rôles et accès des membres de l'équipe sont attribués par le propriétaire du dépôt.

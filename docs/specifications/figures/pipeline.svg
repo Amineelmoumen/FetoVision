@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="13" role="img" aria-labelledby="titre">
+  <title id="titre">Pipeline FetoVision : du contrôle du plan à la validation médicale</title>
+  <defs>
+    <marker id="fleche" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#5b6b70"/>
+    </marker>
+    <style>
+      .boite { fill: #ffffff; stroke: #c9d4d1; stroke-width: 1.2; }
+      .ia { fill: #e3f1ee; stroke: #0f6e6a; }
+      .clin { fill: #fdf4e3; stroke: #c98a12; }
+      .med { fill: #f6e3dd; stroke: #b4462b; }
+      .titre { font-weight: 700; fill: #1b2a2f; }
+      .texte { fill: #3e4f54; font-size: 12px; }
+      .lien { stroke: #5b6b70; stroke-width: 1.4; fill: none; marker-end: url(#fleche); }
+      .note { fill: #5b6b70; font-size: 11px; font-style: italic; }
+    </style>
+  </defs>
+  <rect rx="10" class="boite" x="20" y="200" width="150" height="96"/>
+  <text class="titre" x="95" y="228" text-anchor="middle">Image échographique</text>
+  <text class="texte" x="95" y="250" text-anchor="middle">DICOM ou PNG, 2D</text>
+  <text class="texte" x="95" y="268" text-anchor="middle">téléversée par</text>
+  <text class="texte" x="95" y="284" text-anchor="middle">le praticien</text>
+
+  <rect rx="10" class="boite" x="200" y="200" width="150" height="96"/>
+  <text class="titre" x="275" y="228" text-anchor="middle">Prétraitement</text>
+  <text class="texte" x="275" y="250" text-anchor="middle">anonymisation</text>
+  <text class="texte" x="275" y="268" text-anchor="middle">échelle mm / pixel</text>
+  <text class="texte" x="275" y="284" text-anchor="middle">(métadonnées DICOM)</text>
+
+  <rect rx="10" class="boite ia" x="380" y="200" width="150" height="96"/>
+  <text class="titre" x="455" y="228" text-anchor="middle">M1 · Plan</text>
+  <text class="texte" x="455" y="250" text-anchor="middle">classification</text>
+  <text class="texte" x="455" y="268" text-anchor="middle">+ indice de confiance</text>
+  <text class="texte" x="455" y="284" text-anchor="middle">rejet si douteuse</text>
+
+  <rect rx="10" class="boite ia" x="570" y="40" width="170" height="96"/>
+  <text class="titre" x="655" y="68" text-anchor="middle">M2 + M5 · Tête</text>
+  <text class="texte" x="655" y="90" text-anchor="middle">PC et BIP par ellipse</text>
+  <text class="texte" x="655" y="108" text-anchor="middle">ventricules latéraux</text>
+  <text class="texte" x="655" y="126" text-anchor="middle">anomalies (preuve)</text>
+
+  <rect rx="10" class="boite ia" x="570" y="200" width="170" height="96"/>
+  <text class="titre" x="655" y="228" text-anchor="middle">M3 · Abdomen</text>
+  <text class="texte" x="655" y="250" text-anchor="middle">meilleure image</text>
+  <text class="texte" x="655" y="268" text-anchor="middle">du balayage</text>
+  <text class="texte" x="655" y="284" text-anchor="middle">PA en mm</text>
+
+  <rect rx="10" class="boite ia" x="570" y="360" width="170" height="96"/>
+  <text class="titre" x="655" y="388" text-anchor="middle">M6 · 1er trimestre</text>
+  <text class="texte" x="655" y="410" text-anchor="middle">plan sagittal 11-14 SA</text>
+  <text class="texte" x="655" y="428" text-anchor="middle">9 structures</text>
+  <text class="texte" x="655" y="446" text-anchor="middle">(option)</text>
+
+  <rect rx="10" class="boite clin" x="780" y="120" width="160" height="96"/>
+  <text class="titre" x="860" y="148" text-anchor="middle">M4 · Calculs</text>
+  <text class="texte" x="860" y="170" text-anchor="middle">âge gestationnel, EPF</text>
+  <text class="texte" x="860" y="188" text-anchor="middle">percentiles, alertes</text>
+  <text class="texte" x="860" y="206" text-anchor="middle">« à contrôler »</text>
+
+  <rect rx="10" class="boite med" x="780" y="280" width="160" height="96"/>
+  <text class="titre" x="860" y="308" text-anchor="middle">Validation</text>
+  <text class="texte" x="860" y="330" text-anchor="middle">le médecin confirme,</text>
+  <text class="texte" x="860" y="348" text-anchor="middle">corrige ou rejette</text>
+  <text class="texte" x="860" y="366" text-anchor="middle">(explications visuelles)</text>
+
+  <rect rx="10" class="boite" x="780" y="420" width="160" height="80"/>
+  <text class="titre" x="860" y="448" text-anchor="middle">M7 · Dossier</text>
+  <text class="texte" x="860" y="470" text-anchor="middle">visites, courbes</text>
+  <text class="texte" x="860" y="488" text-anchor="middle">compte rendu PDF</text>
+
+  <path class="lien" d="M170,248 H198"/>
+  <path class="lien" d="M350,248 H378"/>
+  <path class="lien" d="M530,240 C550,240 550,88 568,88"/>
+  <path class="lien" d="M530,248 H568"/>
+  <path class="lien" d="M530,256 C550,256 550,408 568,408"/>
+  <text class="note" x="455" y="316" text-anchor="middle">le plan reconnu oriente l'image</text>
+  <text class="note" x="455" y="332" text-anchor="middle">vers le module spécialisé</text>
+  <path class="lien" d="M740,88 C760,88 760,150 778,150"/>
+  <path class="lien" d="M740,248 C760,248 760,186 778,186"/>
+  <path class="lien" d="M740,408 C762,408 762,330 778,330"/>
+  <path class="lien" d="M860,216 V278"/>
+  <path class="lien" d="M860,376 V418"/>
+  <text class="note" x="20" y="500">IA (vert), calculs cliniques sans apprentissage (ambre), décision médicale (rouge).</text>
+</svg>

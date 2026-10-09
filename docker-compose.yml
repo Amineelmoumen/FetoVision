@@ -1,6 +1,7 @@
-# Démo complète : PostgreSQL + API + interface (http://localhost:8080).
+# Démo complète : PostgreSQL + API FastAPI + interface Streamlit (http://localhost:8501).
 #   docker compose up --build
-# Les modèles exportés dans models/onnx sont montés en lecture seule dans l'API.
+# Les modèles exportés dans models/onnx sont montés en lecture seule dans l'API ; l'échantillon
+# d'images de data/sample (et son manifeste) dans l'interface, pour les démonstrations.
 services:
   db:
     image: postgres:16-alpine
@@ -25,21 +26,32 @@ services:
       MODELS_DIR: /models
       AUTH_ENABLED: ${AUTH_ENABLED:-false}
       JWT_SECRET: ${JWT_SECRET:-change-me-in-production-0123456789abcdef}
-      CORS_ORIGINS: http://localhost:8080
     volumes:
       - ./models/onnx:/models:ro
     depends_on:
       db:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
     ports:
       - "8000:8000"
 
   frontend:
     build: ./frontend
+    environment:
+      FETOVISION_API_URL: http://backend:8000
+      FETOVISION_DATA_DIR: /data
+    volumes:
+      - ./data/sample:/data/sample:ro
+      - ./data/MANIFEST.csv:/data/MANIFEST.csv:ro
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     ports:
-      - "8080:80"
+      - "8501:8501"
 
 volumes:
   pgdata:

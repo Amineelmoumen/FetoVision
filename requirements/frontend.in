@@ -1,0 +1,5 @@
+# Interface Streamlit (frontend/) : elle appelle l'API FastAPI et ne charge aucun modèle.
+streamlit>=1.50
+httpx>=0.27
+altair>=5.4
+pandas>=2.2

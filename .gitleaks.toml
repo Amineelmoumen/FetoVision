@@ -1,0 +1,17 @@
+# Détection de secrets (job « Secrets (Gitleaks) » de la CI) : règles officielles de Gitleaks
+# + une règle propre au projet. En local : gitleaks git --config .gitleaks.toml .
+title = "FetoVision"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "url-avec-mot-de-passe"
+description = "URL de connexion (base de données, file de messages) avec un mot de passe en clair"
+regex = '''(?i)\b(?:postgres(?:ql)?(?:\+\w+)?|mysql(?:\+\w+)?|mariadb(?:\+\w+)?|mssql(?:\+\w+)?|mongodb(?:\+srv)?|rediss?|amqps?)://[^\s:@/'"]+:([^\s@/'"]{4,})@[^\s'"]+'''
+secretGroup = 1
+keywords = ["postgres", "mysql", "mariadb", "mssql", "mongodb", "redis", "amqp"]
+
+[[rules.allowlists]]
+description = "Identifiants de démonstration documentés (base PostgreSQL locale de Docker Compose)"
+regexes = ['''^fetovision$''', '''^\$\{[A-Z_]+(:-[^}]*)?\}$''']
