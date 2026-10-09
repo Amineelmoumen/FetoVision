@@ -10,7 +10,7 @@ Projet Capstone de 5e année, EMSI Marrakech (IIR, option IA & Data).
 **Dépôt privé :** [Amineelmoumen/FetoVision](https://github.com/Amineelmoumen/FetoVision).
 Pour travailler en équipe : [guide de contribution](CONTRIBUTING.md) (pull requests et
 contrôles obligatoires), [feuille de route](docs/ROADMAP.md),
-[cahier des charges v2.0](docs/specifications/Cahier_des_charges_FetoVision_v2.md)
+[cahier des charges v2.1](docs/specifications/Cahier_des_charges_FetoVision_v2.md)
 ([PDF](docs/specifications/Cahier_des_charges_FetoVision_v2.pdf)) et décisions
 [0001 from scratch](docs/decisions/0001-from-scratch.md) et
 [0002 Streamlit](docs/decisions/0002-interface-streamlit.md). Le
