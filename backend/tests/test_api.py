@@ -111,6 +111,7 @@ def test_analyze_with_exported_models(client, tmp_path, monkeypatch):
     ckpt_dir.mkdir()
     cls = build_classifier("fetonet", 6)
     torch.save({"task": "planes", "model_name": "fetonet",
+                "trained_from_scratch": True,
                 "model_kwargs": {"num_classes": 6, "in_channels": 1, "dropout": 0.3},
                 "state_dict": cls.state_dict(), "input_size": 64,
                 "classes": ["Fetal abdomen", "Fetal brain", "Fetal femur", "Fetal thorax",
@@ -118,6 +119,7 @@ def test_analyze_with_exported_models(client, tmp_path, monkeypatch):
     kwargs = {"in_channels": 1, "out_channels": 1, "base_channels": 8, "depth": 3, "dropout": 0.0}
     seg = build_segmenter("unet", **kwargs)
     torch.save({"task": "hc18", "model_name": "unet", "model_kwargs": kwargs, "state_dict": seg.state_dict(),
+                "trained_from_scratch": True,
                 "input_height": 64, "input_width": 96}, ckpt_dir / "hc18.pt")
     onnx_dir = tmp_path / "onnx"
     export(ckpt_dir / "planes.pt", onnx_dir)
