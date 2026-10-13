@@ -45,16 +45,19 @@ Autres raccourcis : `terminal_fetovision.bat` (terminal avec l'environnement act
 bash scripts/setup_unix.sh                          # options : --cpu --with-data
 source .venv/bin/activate
 uvicorn app.main:app --reload --app-dir backend     # API : http://127.0.0.1:8000/docs
-cd frontend && streamlit run streamlit_app.py       # interface : http://localhost:8501
+(cd frontend && streamlit run streamlit_app.py)     # interface : http://localhost:8501
 python scripts/download_data.py                     # jeux complets, pour l'entraînement
 ```
+
+Toutes les commandes se lancent depuis la racine du repo. L'API et l'interface restent au premier
+plan : ouvrez un terminal pour chacune et activez `.venv` dans chaque terminal.
 
 ## Ce qui est installé
 
 | Couche | Outils |
 |---|---|
 | Python | 3.12 géré par [uv](https://docs.astral.sh/uv/), environnement `.venv`, versions verrouillées (`requirements/lock-*.txt`) |
-| Deep learning | PyTorch (CUDA ou CPU), torchvision, MONAI, nnU-Net v2, torchmetrics, grad-cam |
+| Deep learning | PyTorch (CUDA ou CPU), torchvision, MONAI, nnU-Net v2, Ultralytics (YOLO), torchmetrics, grad-cam |
 | Vision et données | OpenCV, scikit-image, pandas, scikit-learn, pydicom, SimpleITK |
 | Export | ONNX + onnxscript, ONNX Runtime (inférence sans PyTorch) |
 | Expériences | MLflow (base SQLite locale `mlruns/`), DVC, JupyterLab |
@@ -126,6 +129,23 @@ nnUNetv2_plan_and_preprocess -d 501 --verify_dataset_integrity
 nnUNetv2_train 501 2d 0                        # puis folds 1 à 4
 ```
 
+**Détection YOLO (M5 et M6, from scratch)** : structures cérébrales et anomalies (M5), structures
+du plan sagittal du premier trimestre (M6). Le réseau est construit depuis un fichier
+d'architecture `.yaml`, jamais depuis des poids `.pt`.
+
+```bash
+python -m fetovision_ai.train_detection data.source=synthetic train.epochs=2  # test rapide
+python -m fetovision_ai.train_detection data.yaml=chemin/vers/data.yaml       # jeu au format Ultralytics
+python -m fetovision_ai.train_detection model.arch=yolo26s.yaml train.epochs=200
+```
+
+Le jeu se fournit au format Ultralytics (défaut : `data/processed/yolo/data.yaml`) ; les jeux
+prévus pour M5 et M6 sont listés dans [`data/README.md`](data/README.md). Les poids sont écrits
+dans `models/detection/<architecture>-<date>/weights/best.pt` et l'entraînement est suivi dans
+MLflow. `export_onnx` ne traite pas encore la détection et l'API ne la sert pas. Ultralytics est
+sous licence AGPL-3.0 : usage académique sans restriction, mais une diffusion du logiciel
+imposerait de publier son code source.
+
 Les découpages train / validation / test sont groupés par patiente partout (pas de fuite de
 données entre images d'une même grossesse) et versionnés dans `data/splits/`.
 
@@ -152,7 +172,7 @@ Authentification des médecins : `AUTH_ENABLED=true` dans `.env`.
 FetoVision/
 ├── ai/
 │   ├── configs/            hyperparamètres (YAML)
-│   ├── notebooks/          exploration
+│   ├── notebooks/          exploration, entraînement sur GPU (Colab ou Kaggle)
 │   ├── src/fetovision_ai/  données, découpages, modèles (from scratch), entraînement, export ONNX
 │   └── tests/
 ├── core/fetovision_core/   biométrie, formules cliniques, inférence ONNX (partagé IA + API)
@@ -167,13 +187,16 @@ FetoVision/
 └── docker-compose.yml
 ```
 
+Les rôles R1 à R5 sont ceux du
+[cahier des charges v2.1](docs/specifications/Cahier_des_charges_FetoVision_v2.md) (section 10.1).
+
 | Rôle | Dossiers principaux |
 |---|---|
-| IA 1 : classification des plans | `ai/src/fetovision_ai/train_classifier.py`, `data/planes.py`, `models/classifiers.py` |
-| IA 2 : segmentation et biométrie | `ai/src/fetovision_ai/train_segmentation.py`, `models/unet.py`, `core/fetovision_core/biometry.py`, nnU-Net |
-| Data et MLOps | `data/`, `scripts/`, DVC, MLflow, `export_onnx.py`, Docker, CI |
-| API | `backend/app/`, `core/fetovision_core/clinical.py` |
-| Interface | `frontend/` |
+| R1 · Données et MLOps | `data/`, `scripts/`, `ai/src/fetovision_ai/data/splits.py`, DVC, MLflow, `export_onnx.py`, notebook GPU, CI |
+| R2 · Classification et généralisation (M1) | `ai/src/fetovision_ai/train_classifier.py`, `data/planes.py`, `models/classifiers.py` |
+| R3 · Segmentation et biométrie (M2 à M4) | `ai/src/fetovision_ai/train_segmentation.py`, `models/unet.py`, `core/fetovision_core/biometry.py`, `core/fetovision_core/clinical.py`, nnU-Net |
+| R4 · Anomalies et explicabilité (M5, M6) | `ai/src/fetovision_ai/train_detection.py`, `ai/configs/yolo_detection.yaml`, Grad-CAM |
+| R5 · Plateforme et intégration (M7) | `backend/app/`, `frontend/`, Docker |
 
 ## Règles d'équipe
 
