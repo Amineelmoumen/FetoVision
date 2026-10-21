@@ -1,0 +1,6 @@
+/* Interface FetoVision : retouches que Streamlit ne propose pas en option (version figée : 1.65). */
+
+/* barre de navigation en haut : 8 rem d'espace vide par défaut sous l'en-tête de 60 px */
+[data-testid="stMainBlockContainer"] {
+  padding-top: 5rem;
+}
