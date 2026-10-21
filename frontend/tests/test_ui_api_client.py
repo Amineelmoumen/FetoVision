@@ -18,7 +18,7 @@ def png_bytes() -> bytes:
     return buffer.tobytes()
 
 
-def test_health_has_the_fields_shown_in_the_sidebar(api):
+def test_health_has_the_fields_shown_in_the_banner(api):
     health = api.health()
     assert {"auth_enabled", "database_backend", "models", "disclaimer"} <= set(health)
     assert health["models"] == []

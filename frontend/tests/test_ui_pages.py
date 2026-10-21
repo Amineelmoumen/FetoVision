@@ -31,7 +31,8 @@ def test_new_patient_opens_her_file(ui, api):
     at = ui()
     assert texts(at, "title") == ["Patientes"]
     assert "Aucune patiente" in texts(at, "info")[0]
-    assert "API connectée (sqlite)" in at.sidebar.caption[0].value
+    assert any("API connectée (sqlite)" in c for c in texts(at, "caption"))
+    assert any("Aide à la décision" in c for c in texts(at, "caption"))
 
     by_label(at.text_input, "Code patiente").input("P-0007")
     by_label(at.button, "Ajouter la patiente").click().run()
@@ -63,6 +64,16 @@ def test_patient_list(ui, api):
     assert "01/01/2026" in list(table["Dernières règles"])
 
 
+def test_patient_search(ui, api):
+    api.create_patient("P-0001")
+    api.create_patient("B-0002")
+    at = ui()
+    by_label(at.text_input, "Rechercher").input("p-00").run()
+    assert list(at.dataframe[0].value["Code"]) == ["P-0001"]
+    by_label(at.text_input, "Rechercher").input("X").run()
+    assert any("Aucune patiente dont le code contient « X »" in i for i in texts(at, "info"))
+
+
 def test_patient_file_with_exams_and_growth(ui, api):
     exam_day = date.today()
     patient = api.create_patient("P-0003", exam_day - timedelta(weeks=30))
@@ -71,6 +82,7 @@ def test_patient_file_with_exams_and_growth(ui, api):
     at = ui("views/dossier.py", id=str(patient["id"]))
     metrics = {m.label: m.value for m in at.metric}
     assert metrics["Terme aujourd'hui"] == "30 SA + 0 j" and metrics["Examens"] == "1"
+    assert metrics["Dernier EPF"].endswith(" g")
     markdown = "\n".join(texts(at, "markdown"))
     assert "Examen du" in markdown and "30 SA + 0 j" in markdown
     assert "PC **280,0 mm**" in markdown and "LF **57,0 mm**" in markdown and "BIP **—**" in markdown
@@ -113,6 +125,14 @@ def test_exam_and_patient_deletion_ask_for_confirmation(ui, api):
     assert "Dossier P-0006 supprimé." in texts(at, "success") and api.list_patients() == []
 
 
+def test_patient_file_opens_the_analysis_for_this_patient(ui, api):
+    patient = api.create_patient("P-0008")
+    at = ui("views/dossier.py", id=str(patient["id"]))
+    by_label(at.button, "Analyser une échographie").click().run()
+    assert not at.exception
+    assert texts(at, "title") == ["Analyser une échographie"] and at.query_params["patiente"] == str(patient["id"])
+
+
 def test_patient_file_without_id_offers_a_choice(ui, api):
     api.create_patient("P-0005")
     at = ui("views/dossier.py")
@@ -139,7 +159,7 @@ def test_analysis_of_a_sample_image_without_models(ui, tmp_path):
         writer.writerow(["sample/hc18/010_HC.png", "hc18", "image", "training_set.zip:training_set/010_HC.png",
                          "CC BY 4.0", "", "", "Fetal brain", "0.1234", "175.3", "010", "test"])
     at = ui("views/analyse.py")
-    by_label(at.segmented_control, "Source").set_value("Image de démonstration (data/sample)").run()
+    by_label(at.segmented_control, "Source").set_value("Démonstration").run()
     assert "PC de référence 175,3 mm" in by_label(at.selectbox, "Image").value.title
     assert by_label(at.number_input, "Taille d'un pixel (mm)").value == 0.1234
     by_label(at.button, "Analyser l'image").click().run()
@@ -162,7 +182,7 @@ def test_login_is_required_when_auth_is_enabled(ui, api, monkeypatch):
     by_label(at.button, "Créer un compte").click().run()
     assert not at.exception and texts(at, "title") == ["Patientes"]
     assert at.session_state[session.TOKEN_KEY]
-    by_label(at.sidebar.button, "Se déconnecter").click().run()
+    by_label(at.button, "Se déconnecter").click().run()
     assert texts(at, "title") == ["FetoVision"]
 
 

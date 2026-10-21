@@ -19,6 +19,7 @@ MODEL_NAMES = {"planes": "plans", "head": "tête"}
 
 st.set_page_config(page_title="FetoVision", page_icon=":material/pregnancy:", layout="wide")
 st.logo(str(HERE / "static" / "logo.svg"), size="large")
+st.html(HERE / "static" / "style.css")
 
 api = session.client()
 try:
@@ -35,16 +36,16 @@ else:
         st.Page("views/analyse.py", title="Analyser une échographie", icon=":material/image_search:",
                 url_path="analyse"),
     ]
-page = st.navigation(pages)
+# navigation en haut : toute la largeur reste aux pages, sur ordinateur comme sur tablette
+page = st.navigation(pages, position="top")
 
-with st.sidebar:
-    if offline is not None:
-        st.error(f"API injoignable ({api_url()}). Lancez start_backend.bat puis rechargez la page.",
-                 icon=":material/cloud_off:")
-    elif health:
+# bandeau de chaque écran : mention « aide à la décision » (ENF-02), état de l'API, déconnexion
+with st.container(horizontal=True, vertical_alignment="center", gap="medium"):
+    st.caption(":material/info: Aide à la décision : toute mesure et toute interprétation doivent être validées "
+               "par un médecin.", width="stretch")
+    if health:
         models = ", ".join(MODEL_NAMES.get(m, m) for m in health["models"]) or "aucun"
-        st.caption(f":green[●] API connectée ({health['database_backend']}) · modèles : {models}")
-    st.caption("Aide à la décision : toute mesure et toute interprétation doivent être validées par un médecin.")
+        st.caption(f":green[●] API connectée ({health['database_backend']}) · modèles : {models}", width="content")
     if health and health["auth_enabled"] and session.logged_in():
         if st.button("Se déconnecter", icon=":material/logout:", type="tertiary"):
             session.logout()
@@ -52,7 +53,7 @@ with st.sidebar:
 
 if offline is not None:
     st.title("FetoVision")
-    st.error(offline.message, icon=":material/cloud_off:")
+    st.error(f"{offline.message} (adresse : {api_url()})", icon=":material/cloud_off:")
     st.stop()
 
 page.run()
