@@ -39,6 +39,7 @@ models/**/*.ckpt
 models/**/*.safetensors
 models/**/*.onnx
 models/**/*.onnx.data
+models/onnx/*.json
 models/planes/
 models/hc18/
 mlruns/
