@@ -406,6 +406,33 @@ def test_data_catalog_is_complete():
     assert not problems, "data/catalog.yaml :\n  " + "\n  ".join(problems)
 
 
+def test_prepared_datasets_are_described():
+    """Jeux préparés par l'équipe (Drive) : origine connue, découpage versionné, fichiers vérifiables."""
+    prepared = catalog().get("prepared") or {}
+    datasets = catalog()["datasets"]
+    problems = []
+    if prepared and "{id}" not in str(prepared.get("drive_url", "")):
+        problems.append("prepared.drive_url doit contenir {id}")
+    for key, spec in (prepared.get("datasets") or {}).items():
+        missing = [f for f in ("title", "from", "version", "content", "dest", "split", "files") if not spec.get(f)]
+        if missing:
+            problems.append(f"prepared.{key} : champs manquants {missing}")
+        if key in datasets:
+            problems.append(f"prepared.{key} : même nom qu'un jeu public")
+        if spec.get("from") not in datasets:
+            problems.append(f"prepared.{key} : jeu d'origine « {spec.get('from')} » absent du catalogue")
+        if spec.get("split") and not (ROOT / spec["split"]).is_file():
+            problems.append(f"prepared.{key} : découpage {spec['split']} introuvable")
+        for name, info in (spec.get("files") or {}).items():
+            if not re.fullmatch(r"[\w-]{20,}", str(info.get("drive_id", ""))):
+                problems.append(f"prepared.{key} : identifiant Drive invalide pour {name}")
+            if not int(info.get("bytes") or 0) > 0:
+                problems.append(f"prepared.{key} : taille manquante pour {name}")
+            if info.get("md5") and not MD5.match(str(info["md5"])):
+                problems.append(f"prepared.{key} : MD5 invalide pour {name}")
+    assert not problems, "data/catalog.yaml (prepared) :\n  " + "\n  ".join(problems)
+
+
 def test_data_readme_cites_every_dataset():
     readme = (DATA / "README.md").read_text(encoding="utf-8")
     missing = [key for key, spec in catalog()["datasets"].items()

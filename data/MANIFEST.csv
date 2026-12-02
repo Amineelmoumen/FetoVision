@@ -21,5 +21,6 @@ sample/planes/Patient01487_Plane5_1_of_1.png,planes,image,FETAL_PLANES_ZENODO.zi
 sample/planes/Patient01535_Plane2_2_of_3.png,planes,image,FETAL_PLANES_ZENODO.zip:Images/Patient01535_Plane2_2_of_3.png,CC BY 4.0,800ced25765fc3045953f777a26240a5,258348,Fetal abdomen,,,1535,test
 sample/planes/Patient01630_Plane1_1_of_3.png,planes,image,FETAL_PLANES_ZENODO.zip:Images/Patient01630_Plane1_1_of_3.png,CC BY 4.0,51063cc3b244fe2439f66b76d611fa47,87134,Other,,,1630,test
 sample/planes/Patient01679_Plane3_3_of_9.png,planes,image,FETAL_PLANES_ZENODO.zip:Images/Patient01679_Plane3_3_of_9.png,CC BY 4.0,bb9fbd076c68514c696c47533262dd82,231692,Fetal brain,,,1679,test
-splits/hc18.csv,hc18,split,"grouped_split, ai/configs/hc18_segmentation.yaml",CC BY 4.0,6138098c23b3de39f590fa59f9dfb4b8,20746,,,,,
+splits/acouslic.csv,acouslic,split,"référence de l'équipe, data/splits/acouslic.csv",CC BY-NC-SA 4.0,a33f049249487caa31dda509f43c342f,13860,,,,,
+splits/hc18.csv,hc18,split,"référence de l'équipe, data/splits/hc18.csv",CC BY 4.0,ff43851a48e8078a922a7fda470abe15,20774,,,,,
 splits/planes.csv,planes,split,"patient_split, ai/configs/planes_classifier.yaml",CC BY 4.0,c34dc56c94ac582c503da6fba1874bc2,461890,,,,,

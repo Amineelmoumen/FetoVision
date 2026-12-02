@@ -57,3 +57,31 @@ def test_train_export_infer(tmp_path):
     img, _, px, _ = synthetic_head(7)
     seg = models["head"].predict(img, pixel_size_mm=px)
     assert seg["mask"].shape == img.shape
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("config, onnx_name, classes", [
+    ("hc18_structures.yaml", "structures_unet", ["fond", "cerveau", "csp", "ventricules"]),
+    ("acouslic_segmentation.yaml", "abdomen_unet", ["fond", "abdomen_optimal", "abdomen_sous_optimal"]),
+])
+def test_multiclass_segmentation_train_and_export(tmp_path, config, onnx_name, classes):
+    """Structures cérébrales et abdomen : entraînement synthétique, export ONNX décrit par son .json."""
+    import json
+
+    import numpy as np
+    import onnxruntime as ort
+
+    from fetovision_ai.export_onnx import export
+
+    args = [a for a in SEG_ARGS if not a.startswith("train.hc_eval_every")] + ["train.clinical_eval_every=1"]
+    ckpt = _train("fetovision_ai.train_segmentation", ["--config", f"ai/configs/{config}", *args],
+                  tmp_path / "runs")
+    results = json.loads((ckpt.parent / "results.json").read_text(encoding="utf-8"))
+    assert results["task"] in ("hc18_structures", "acouslic") and "dice" in results["test"]
+    path = export(ckpt, tmp_path / "onnx")
+    assert path.name == f"{onnx_name}.onnx"
+    meta = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))
+    assert meta["classes"] == classes and meta["activation"] == "softmax"
+    session = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
+    out = session.run(None, {"image": np.zeros((1, 1, meta["input_height"], meta["input_width"]), np.float32)})[0]
+    assert out.shape == (1, len(classes), meta["input_height"], meta["input_width"])

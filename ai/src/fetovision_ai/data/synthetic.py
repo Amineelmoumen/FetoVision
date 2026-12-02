@@ -74,6 +74,114 @@ class SyntheticHeadDataset(Dataset):
         return {"image": x, "mask": y, "index": i}
 
 
+def synthetic_structures(seed: int, shape: tuple[int, int] = (540, 800)):
+    """Tête synthétique et sa carte d'étiquettes : 1 cerveau, 2 CSP (une fois sur deux),
+    3 ventricules (six fois sur dix), comme les masques de structures de HC18."""
+    img, head, px, _ = synthetic_head(seed, shape)
+    rng = np.random.default_rng(seed + 7)
+    labels = np.zeros(shape, dtype=np.uint8)
+    brain = cv2.erode(head, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (25, 25)))
+    labels[brain > 0] = 1
+    ys, xs = np.nonzero(brain)
+    cy, cx, hh, ww = ys.mean(), xs.mean(), np.ptp(ys), np.ptp(xs)
+    if rng.random() < 0.5:
+        cv2.rectangle(labels, (int(cx - ww * 0.12), int(cy - hh * 0.06)), (int(cx - ww * 0.04), int(cy + hh * 0.06)),
+                      2, -1)
+    if rng.random() < 0.6:
+        cv2.ellipse(labels, (int(cx + ww * 0.15), int(cy)), (max(2, int(ww * 0.06)), max(2, int(hh * 0.12))),
+                    0, 0, 360, 3, -1)
+    img = img.copy()
+    img[labels == 2] = 25   # liquide : zones sombres
+    img[labels == 3] = 15
+    return img, labels, px
+
+
+def synthetic_abdomen(seed: int, shape: tuple[int, int] = (562, 744)):
+    """Image de balayage abdominal synthétique : (image, étiquettes 0/1/2, classe, taille du pixel, PA mm).
+
+    Classe 0 : pas d'abdomen ; 1 : coupe optimale (estomac visible) ; 2 : sous-optimale."""
+    rng = np.random.default_rng(seed)
+    h, w = shape
+    frame_class = int(rng.integers(0, 3))
+    img = np.full(shape, 35, dtype=np.float32)
+    labels = np.zeros(shape, dtype=np.uint8)
+    px, ac = 0.28, None
+    if frame_class:
+        a = rng.uniform(0.18, 0.28) * w
+        fit = EllipseFit(rng.uniform(0.4, 0.6) * w, rng.uniform(0.4, 0.6) * h, 2 * a, 2 * a * rng.uniform(0.8, 0.95),
+                         rng.uniform(0, 180))
+        body = draw_ellipse(shape, fit)
+        img[body > 0] = 95
+        img[(body > 0) & (cv2.erode(body, np.ones((9, 9), np.uint8)) == 0)] = 200   # paroi
+        if frame_class == 1:  # estomac : bulle sombre, signe d'une coupe correcte
+            cv2.circle(img, (int(fit.center_x - a * 0.3), int(fit.center_y)), int(a * 0.18), 20, -1)
+        labels[body > 0] = frame_class
+        ac = fit.perimeter_px * px
+    return _speckle(img, rng), labels, frame_class, px, ac
+
+
+@dataclass
+class SyntheticFrame:
+    """Même attributs que data.acouslic.AcouslicFrame utiles à l'évaluation."""
+
+    case_id: str
+    subject_id: str
+    frame_class: int
+    sweep: int
+    pixel_size_mm: float
+    ac_reference_mm: float | None
+    ac_mask_mm: float | None
+    image_path: None = None
+
+
+class SyntheticStructuresDataset(Dataset):
+    """Même interface que HC18Dataset(target="structures")."""
+
+    def __init__(self, n: int, transform, seed: int = 0, shape: tuple[int, int] = (540, 800)):
+        self.seeds = [seed * 100_000 + i for i in range(n)]
+        self.shape = shape
+        self.transform = transform
+        self.records = [SyntheticRecord(synthetic_structures(s, shape)[2], 0.0, f"synth{s}") for s in self.seeds]
+
+    def __len__(self) -> int:
+        return len(self.seeds)
+
+    def load_raw(self, i: int):
+        img, labels, _ = synthetic_structures(self.seeds[i], self.shape)
+        return img, labels
+
+    def __getitem__(self, i: int) -> dict:
+        img, labels = self.load_raw(i)
+        x, y = self.transform(img, labels)
+        return {"image": x, "mask": y, "index": i}
+
+
+class SyntheticAbdomenDataset(Dataset):
+    """Même interface que data.acouslic.AcouslicDataset (4 images par cas)."""
+
+    def __init__(self, n: int, transform, seed: int = 0, shape: tuple[int, int] = (562, 744)):
+        self.seeds = [seed * 100_000 + i for i in range(n)]
+        self.shape = shape
+        self.transform = transform
+        self.records = []
+        for i, s in enumerate(self.seeds):
+            _, _, cls, px, ac = synthetic_abdomen(s, shape)
+            case = f"synth{seed}-{i // 4}"
+            self.records.append(SyntheticFrame(case, case, cls, 1, px, ac if cls == 1 else None, ac))
+
+    def __len__(self) -> int:
+        return len(self.seeds)
+
+    def load_raw(self, i: int):
+        img, labels, *_ = synthetic_abdomen(self.seeds[i], self.shape)
+        return img, labels
+
+    def __getitem__(self, i: int) -> dict:
+        img, labels = self.load_raw(i)
+        x, y = self.transform(img, labels)
+        return {"image": x, "mask": y, "index": i}
+
+
 def synthetic_plane(label: int, seed: int, size: int = 256) -> np.ndarray:
     """Motif simple et distinct par classe (6 classes) pour tester la classification."""
     rng = np.random.default_rng(seed)

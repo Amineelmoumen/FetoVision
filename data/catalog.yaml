@@ -2,6 +2,7 @@
 #
 # Ce fichier est la source unique lue par :
 #   - scripts/download_data.py      téléchargement des jeux complets dans data/raw/ (MD5 vérifiés)
+#                                   et des jeux préparés par l'équipe (section « prepared »)
 #   - scripts/build_data_sample.py  métadonnées, découpages par patiente et échantillon versionnés
 #   - tests/test_project_rules.py   contrôle de data/ à chaque pull request
 # data/README.md en est la version lisible : mettre les deux à jour dans la même pull request.
@@ -65,7 +66,7 @@ datasets:
     title: "ACOUSLIC-AI v1.1 - périmètre abdominal sur balayages"
     status: à la demande
     modules: [M3]
-    usage: "choix de la meilleure image d'un balayage et mesure du PA (challenge MICCAI 2024)"
+    usage: "choix de la meilleure image d'un balayage et mesure du PA (challenge MICCAI 2024) ; l'entraînement utilise sa version 2D préparée (prepared.acouslic_2d)"
     content: "300 cas (Sierra Leone), balayages à l'aveugle par des novices, masques et PA de référence"
     citation: "Sappia M. S. et al. ACOUSLIC-AI - Abdominal Circumference Operator-agnostic UltraSound measurement. MICCAI 2024"
     doi: 10.5281/zenodo.12697994
@@ -158,6 +159,54 @@ datasets:
     url: https://data.mendeley.com/datasets/yrzzw9m6kk/2
     license: à vérifier
 
+# Jeux préparés par l'équipe (rôle R1) à partir des jeux publics ci-dessus : images contrôlées
+# (lisibles, sans doublon), masques pleins prêts pour l'entraînement, inventaire de chaque image
+# et découpage par patiente. Ils sont rangés sur le Google Drive de l'équipe (dossier partagé par
+# lien) et se téléchargent avec « python scripts/download_data.py --prepares » (poste, Kaggle, Colab).
+# Licence et citation : celles du jeu public d'origine (« from »). Taille (« bytes ») et, quand on
+# l'a, MD5 contrôlés après téléchargement : un fichier remplacé sur le Drive se voit tout de suite.
+prepared:
+  drive_folder: https://drive.google.com/drive/folders/1TWso6zupN15By5zM38HUxCc46Zo2dAE_
+  drive_url: https://drive.usercontent.google.com/download?id={id}&export=download&confirm=t
+  datasets:
+    hc18_v2:
+      title: "HC18 préparé (V2)"
+      from: hc18
+      version: "V2 du 1er décembre 2026"
+      modules: [M2, M4]
+      content: "999 images HC18 contrôlées (987 retenues, 12 quasi-doublons exclus), masques pleins de la tête, inventaire par image (taille du pixel, PC recalculé, découpage)"
+      split: data/splits/hc18.csv
+      dest: hc18_v2
+      files:
+        HC18_DATASET_FINAL_V2.zip: {drive_id: 1rl0nn1jUP-cg_Pc3X21nmH36nxcp-5tZ, bytes: 133106345}
+        inventaire_hc18.csv: {drive_id: 18SR7yL3GhMQtyUlzcraJAca4cM-EDnXt, bytes: 289748}
+    hc18_structures:
+      title: "Structures cérébrales sur HC18"
+      from: hc18
+      version: "1er décembre 2026"
+      modules: [M2, M5]
+      content: "un masque par image HC18 (taille d'origine) : 1 cerveau (987 images), 2 cavum du septum pellucidum (403), 3 ventricules latéraux (503)"
+      classes: [fond, cerveau, csp, ventricules]
+      annotations: "origine des masques à préciser par R1 (vraisemblablement Large Fetal Head Biometry, qui annote les images HC18)"
+      split: data/splits/hc18.csv
+      dest: hc18_structures
+      files:
+        masques_structures.zip: {drive_id: 1cSp1fjdeS2vJ02RwbuyH3VwUGJtJwqEq, bytes: 2369723, md5: 27019003da990dc581c598dd79ff2d78}
+        inventaire_structures.csv: {drive_id: 1Csa3buHiI1Eeza6VtnJ11g2iywmd1MZ1, bytes: 391532}
+    acouslic_2d:
+      title: "ACOUSLIC-AI en images 2D (V1)"
+      from: acouslic
+      version: "V1 du 2 décembre 2026"
+      modules: [M3]
+      content: "images extraites des 300 balayages (744 x 562 pixels, 0,28 mm) : abdomen optimal (1), sous-optimal (2) et images sans abdomen (0), avec masques, PA de référence et contrôles des masques"
+      classes: [fond, abdomen_optimal, abdomen_sous_optimal]
+      split: data/splits/acouslic.csv
+      dest: acouslic_2d
+      files:
+        ACOUSLIC_2D_DATASET_V1.zip: {drive_id: 1EaqSw2Vee2zciMoTAM3veFarWZoNmqKM, bytes: 1761628770}
+        inventaire_verifie.csv: {drive_id: 1STVd-80s_5iKwzufQ2suOh0LlulO2kEC, bytes: 2848141}
+        controles_masques.csv: {drive_id: 1C7sXm48cpojWnRJTdL-_A-7YVqFzF_PA, bytes: 2110163}
+
 # Données versionnées dans Git (petites, redistribuables, produites par scripts/build_data_sample.py).
 # Chaque fichier est listé dans data/MANIFEST.csv avec sa source, sa licence et son MD5.
 versioned:
@@ -165,12 +214,16 @@ versioned:
     hc18: [training_set_pixel_size_and_HC.csv, test_set_pixel_size.csv]
     planes: [FETAL_PLANES_DB_data.csv]
     africa: ["*.csv"]
-  splits:       # découpages par patiente : mêmes paramètres (graine, fractions) que l'entraînement
-    hc18: ai/configs/hc18_segmentation.yaml
-    planes: ai/configs/planes_classifier.yaml     # test = découpage officiel du jeu
+  # Découpages par patiente. Une configuration d'entraînement (.yaml) : découpage calculé avec sa
+  # graine et ses fractions. Un fichier .csv : découpage de référence de l'équipe, contrôlé puis
+  # recopié tel quel ; l'entraînement le lit directement.
+  splits:
+    hc18: data/splits/hc18.csv                    # référence R1 du 1er décembre 2026 (exclue = quasi-doublon)
+    planes: ai/configs/planes_classifier.yaml     # calculé ; test = découpage officiel du jeu
+    acouslic: data/splits/acouslic.csv            # référence R1 : cas groupés par patiente (subject_id)
   sample:       # images de démonstration et de test (licence CC BY 4.0 uniquement), hors entraînement
     seed: 42
-    hc18: 4        # images de la base d'entraînement réparties sur toute la plage de PC, avec annotation
+    hc18: 4        # images de la partie test réparties sur toute la plage de PC, avec annotation
     planes: 6      # une image par classe, prise dans le test officiel
     africa: 4      # une image par plan
     max_file_kb: 600

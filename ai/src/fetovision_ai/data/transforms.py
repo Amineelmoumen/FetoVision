@@ -39,10 +39,15 @@ class ClassificationTransform:
 
 
 class SegmentationTransform:
-    """(image, masque) uint8 -> tenseurs 1xHxW, mêmes transformations géométriques pour les deux."""
+    """(image, masque) uint8 -> tenseurs, mêmes transformations géométriques pour les deux.
 
-    def __init__(self, height: int = 256, width: int = 384, train: bool = True):
+    Binaire (défaut) : masque 1xHxW float 0/1. Multi-classe (multiclass=True) : carte
+    d'étiquettes HxW entière (0 = fond), sans binarisation, pour l'entropie croisée.
+    """
+
+    def __init__(self, height: int = 256, width: int = 384, train: bool = True, multiclass: bool = False):
         self.height, self.width = height, width
+        self.multiclass = multiclass
         self.geometric = v2.Compose([
             v2.RandomHorizontalFlip(),
             v2.RandomVerticalFlip(),
@@ -67,5 +72,7 @@ class SegmentationTransform:
         if self.photometric is not None:
             ti = self.photometric(ti)
         x = _zscore_tensor(ti.as_subclass(torch.Tensor))
+        if self.multiclass:
+            return x, tm.as_subclass(torch.Tensor)[0].long()
         y = (tm.as_subclass(torch.Tensor) > 0).float()
         return x, y
