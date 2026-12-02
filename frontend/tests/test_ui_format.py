@@ -7,8 +7,8 @@ import pytest
 
 from fetovision_core.clinical import efw_reference_curve, format_ga
 from fetovision_ui.charts import growth_chart, growth_frames
-from fetovision_ui.format import (DASH, exam_ga_label, format_date, ga_label, grams, measurement_value, mm,
-                                  parse_date, parse_mm, percent, percentile, plane_fr)
+from fetovision_ui.format import (DASH, classes_fr, count_of, exam_ga_label, format_date, ga_label, grams,
+                                  measurement_value, mm, parse_date, parse_mm, percent, percentile, plane_fr)
 
 
 def test_dates():
@@ -52,6 +52,16 @@ def test_exam_labels():
     assert measurement_value(exam, "hc") == "200,0 mm (IA)"
     assert measurement_value(exam, "fl") == "40,0 mm" and measurement_value(exam, "ac") == DASH
     assert plane_fr("Fetal brain") == "Cerveau fœtal" and plane_fr("Inconnu") == "Inconnu" and plane_fr(None) == DASH
+
+
+def test_counts_and_class_names():
+    assert count_of(0, "examens") == "0 examen" and count_of(1, "patientes") == "1 patiente"
+    assert count_of(12400, "images") == "12\u202f400 images"
+    assert count_of(1, "cas") == "1 cas" and count_of(300, "cas") == "300 cas"
+    assert classes_fr(["fond", "cerveau", "csp", "ventricules"]) == "cerveau, CSP, ventricules"
+    assert classes_fr(["fond", "abdomen_optimal", "abdomen_sous_optimal"]) == \
+        "abdomen (coupe optimale), abdomen (coupe sous-optimale)"
+    assert classes_fr(["Fetal brain", "Other"]).startswith("Cerveau fœtal") and classes_fr(None) == DASH
 
 
 def test_growth_chart_from_api_payload():

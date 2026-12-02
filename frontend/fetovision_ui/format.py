@@ -26,6 +26,21 @@ PLANE_FR = {
 }
 
 
+TARGETS = {"auto": "Automatique", "tete": "Tête", "abdomen": "Abdomen"}
+TARGET_HELP = {
+    "auto": "Selon le plan reconnu : tête sur un plan cérébral, abdomen sur un plan abdominal.",
+    "tete": "Contour de la tête, PC, BIP et DFO, structures cérébrales si le modèle est installé.",
+    "abdomen": "Contour de l'abdomen, PA et qualité de la coupe (optimale ou sous-optimale).",
+}
+# modèles attendus dans models/onnx : clé de l'API -> (nom affiché, module du cahier des charges, fichier)
+MODELS = {
+    "planes": ("Plans échographiques", "M1", "planes.onnx"),
+    "head": ("Tête fœtale", "M2", "hc18_unet.onnx"),
+    "structures": ("Structures cérébrales", "M2, M5", "structures_unet.onnx"),
+    "abdomen": ("Abdomen fœtal", "M3", "abdomen_unet.onnx"),
+}
+
+
 def _number(value: float, decimals: int) -> str:
     text = f"{value:,.{decimals}f}"  # 3,254.5
     return text.replace(",", NNBSP).replace(".", ",")
@@ -48,6 +63,24 @@ def parse_date(value: str | date | None) -> date | None:
 
 def mm(value: float | None) -> str:
     return DASH if value is None else f"{_number(value, 1)} mm"
+
+
+def mm2(value: float | None) -> str:
+    return DASH if value is None else f"{_number(value, 0)} mm²"
+
+
+def count(value: int | float) -> str:
+    """12400 -> '12 400' (séparateur de milliers français)."""
+    return _number(value, 0)
+
+
+INVARIABLE = {"cas"}
+
+
+def count_of(value: int, plural: str) -> str:
+    """« 1 examen », « 2 examens », « 12 400 images » : en français, 0 et 1 prennent le singulier."""
+    word = plural[:-1] if value < 2 and plural.endswith("s") and plural not in INVARIABLE else plural
+    return f"{count(value)} {word}"
 
 
 def grams(value: float | None) -> str:
@@ -82,6 +115,16 @@ def parse_mm(text: str | None) -> float | None:
 
 def plane_fr(label: str | None) -> str:
     return DASH if not label else PLANE_FR.get(label, label)
+
+
+CLASS_FR = {"csp": "CSP", "abdomen_optimal": "abdomen (coupe optimale)",
+            "abdomen_sous_optimal": "abdomen (coupe sous-optimale)"}
+
+
+def classes_fr(classes: list[str] | None) -> str:
+    """Classes d'un modèle, en français et sans le fond : « cerveau, CSP, ventricules »."""
+    names = [PLANE_FR.get(c) or CLASS_FR.get(c, c.replace("_", " ")) for c in classes or [] if c != "fond"]
+    return ", ".join(names) or DASH
 
 
 def exam_ga_label(exam: dict) -> str:

@@ -113,8 +113,9 @@ class ApiClient:
 
     # -- analyse d'image ------------------------------------------------------------
     def analyze(self, filename: str, content: bytes, pixel_size_mm: float | None = None,
-                force_head: bool = False) -> dict:
-        data = {"force_head": str(force_head).lower()}
+                force_head: bool = False, target: str = "auto") -> dict:
+        """`target` : auto (selon le plan reconnu), tete ou abdomen."""
+        data = {"force_head": str(force_head).lower(), "target": target}
         if pixel_size_mm:
             data["pixel_size_mm"] = str(pixel_size_mm)
         files = {"file": (filename, content, "application/octet-stream")}

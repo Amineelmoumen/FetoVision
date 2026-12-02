@@ -767,6 +767,7 @@ python-multipart==0.0.32
 pyyaml==6.0.3
     # via
     #   -r requirements/ai.in
+    #   -r requirements/frontend.in
     #   huggingface-hub
     #   jupyter-events
     #   mlflow-skinny

@@ -158,11 +158,16 @@ données entre images d'une même grossesse) et versionnés dans `data/splits/`.
 | Les deux | `start_all.bat` | http://localhost:8501 |
 | Tout en Docker (PostgreSQL + API + interface) | `docker compose up --build` | http://localhost:8501 |
 
-L'interface permet de créer des patientes (code pseudonyme uniquement), de saisir les mesures
-d'un examen, de suivre l'estimation du poids fœtal sur les percentiles de Hadlock, de
-télécharger un compte rendu PDF et d'analyser une échographie (PNG, JPG ou DICOM, ou une image
-de démonstration de `data/sample`) avec les modèles exportés. Elle ne fait aucun calcul
-clinique : tout passe par l'API (`FETOVISION_API_URL`, défaut http://127.0.0.1:8000).
+L'interface ne fait aucun calcul clinique : tout passe par l'API (`FETOVISION_API_URL`, défaut
+http://127.0.0.1:8000). Ses écrans :
+
+| Écran | Ce qu'on y fait |
+|---|---|
+| Accueil | Chiffres du jour, actions directes (nouvelle patiente, analyse, dossier), modèles prêts, parcours d'un examen |
+| Patientes | Liste, recherche et création d'un dossier (code pseudonyme uniquement) |
+| Dossier patiente | Terme, courbe de croissance (percentiles de Hadlock), examens, compte rendu PDF |
+| Analyser une échographie | Image téléversée (PNG, JPG, DICOM) ou de démonstration ; mesure **automatique** (selon le plan reconnu), de la **tête** (PC, BIP, DFO, structures cérébrales) ou de l'**abdomen** (PA, qualité de la coupe) ; calques contour / structures avec légende ; ajout des mesures au suivi |
+| Modèles et données | Modèles chargés (module, architecture, date d'export, score de validation), jeux de données et découpages par patiente |
 
 Authentification des médecins : `AUTH_ENABLED=true` dans `.env`.
 

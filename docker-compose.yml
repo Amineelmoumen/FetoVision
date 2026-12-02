@@ -1,7 +1,8 @@
 # Démo complète : PostgreSQL + API FastAPI + interface Streamlit (http://localhost:8501).
 #   docker compose up --build
 # Les modèles exportés dans models/onnx sont montés en lecture seule dans l'API ; l'échantillon
-# d'images de data/sample (et son manifeste) dans l'interface, pour les démonstrations.
+# d'images de data/sample (et son manifeste) dans l'interface, pour les démonstrations, avec le
+# catalogue des données et les découpages (écran « Modèles et données »).
 services:
   db:
     image: postgres:16-alpine
@@ -47,6 +48,8 @@ services:
     volumes:
       - ./data/sample:/data/sample:ro
       - ./data/MANIFEST.csv:/data/MANIFEST.csv:ro
+      - ./data/catalog.yaml:/data/catalog.yaml:ro
+      - ./data/splits:/data/splits:ro
     depends_on:
       backend:
         condition: service_healthy

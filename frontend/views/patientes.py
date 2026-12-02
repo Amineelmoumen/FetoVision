@@ -13,6 +13,7 @@ DOSSIER = "views/dossier.py"
 TERM_WEEKS = 41  # fin de la barre d'avancement de la grossesse
 
 st.title("Patientes")
+st.caption("Un dossier par grossesse, identifié par un code pseudonyme. Cliquez sur une ligne pour l'ouvrir.")
 session.show_flash()
 api = session.client()
 
@@ -22,8 +23,10 @@ except ApiError as exc:
     session.show_error(exc)
     st.stop()
 
-# le formulaire reste replié quand la liste existe : la liste est l'écran principal
-with st.expander("Nouvelle patiente", expanded=not patients, icon=":material/person_add:"):
+# le formulaire reste replié quand la liste existe : la liste est l'écran principal (sauf depuis
+# le bouton « Créer un dossier » de l'accueil, qui arrive avec ?nouvelle=1)
+with st.expander("Nouvelle patiente", expanded=not patients or st.query_params.get("nouvelle") == "1",
+                 icon=":material/person_add:"):
     with st.form("nouvelle_patiente", clear_on_submit=True, border=False):
         left, right = st.columns(2)
         code = left.text_input("Code patiente", max_chars=64, placeholder="P-0001",

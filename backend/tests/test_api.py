@@ -1,3 +1,4 @@
+import json
 from datetime import date, timedelta
 
 import cv2
@@ -134,3 +135,73 @@ def test_analyze_with_exported_models(client, tmp_path, monkeypatch):
     assert body["models_available"] == ["head", "planes"]
     assert set(body["plane"]["probabilities"]) >= {"Fetal brain"}
     assert body["overlay_png_base64"]
+
+
+def export_multiclass(onnx_dir, name: str, task: str, classes: list[str], favored: int, h: int = 64, w: int = 96):
+    """Petit U-Net exporté en ONNX dont la sortie favorise une classe partout (résultat déterministe)."""
+    torch = pytest.importorskip("torch")
+    from fetovision_ai.export_onnx import _torch_to_onnx
+    from fetovision_ai.models import build_segmenter
+
+    model = build_segmenter("unet", in_channels=1, out_channels=len(classes), base_channels=8, depth=3, dropout=0.0)
+    with torch.no_grad():
+        model.head.weight.zero_()
+        model.head.bias.fill_(-5.0)
+        model.head.bias[favored] = 5.0
+    onnx_dir.mkdir(parents=True, exist_ok=True)
+    _torch_to_onnx(model.eval(), torch.randn(2, 1, h, w), onnx_dir / f"{name}.onnx", 17)
+    meta = {"task": task, "model_name": "unet", "classes": classes, "activation": "softmax", "input_height": h,
+            "input_width": w, "normalization": "zscore_per_image", "exported_at": "2026-12-02T23:00:00",
+            "metrics": {"val_dice": 0.9}, "trained_from_scratch": True}
+    (onnx_dir / f"{name}.json").write_text(json.dumps(meta), encoding="utf-8")
+
+
+def post_image(client, img, **data):
+    ok, png = cv2.imencode(".png", img)
+    return client.post("/api/analyze", files={"file": ("echo.png", png.tobytes(), "image/png")}, data=data)
+
+
+def test_analyze_abdomen_and_brain_structures(client, tmp_path, monkeypatch):
+    onnx_dir = tmp_path / "onnx"
+    export_multiclass(onnx_dir, "abdomen_unet", "acouslic", ["fond", "abdomen_optimal", "abdomen_sous_optimal"], 1)
+    export_multiclass(onnx_dir, "structures_unet", "hc18_structures", ["fond", "cerveau", "csp", "ventricules"], 1)
+    monkeypatch.setattr(settings, "models_dir", onnx_dir)
+    registry.reload_models()
+    img = np.full((120, 160), 90, np.uint8)
+
+    r = post_image(client, img, pixel_size_mm="0.28", target="abdomen")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["target"] == "abdomen" and body["head"] is None
+    abdomen = body["abdomen"]
+    assert abdomen["unit"] == "mm" and abdomen["ac"] > 0 and abdomen["quality"] == "optimale"
+    assert abdomen["ga_label"].endswith(" j") and abdomen["model_version"] == "2026-12-02T23:00:00"
+    assert set(body["overlays"]) == {"contour"} and body["overlay_png_base64"] == body["overlays"]["contour"]
+    assert {item["label"] for item in body["legend"]} >= {"Abdomen (contour du modèle)", "Ellipse de mesure"}
+
+    body = post_image(client, img, pixel_size_mm="0.1", target="tete").json()
+    assert body["target"] == "tete" and body["head"] is None and body["abdomen"] is None
+    items = body["structures"]["items"]
+    assert items["cerveau"]["present"] and not items["csp"]["present"] and not items["ventricules"]["present"]
+    assert items["cerveau"]["area_mm2"] == pytest.approx(items["cerveau"]["area_px"] * 0.01)
+    assert set(body["overlays"]) == {"structures"}
+    assert any("Modèle de la tête absent" in w for w in body["warnings"])
+
+    # sans classifieur de plans, « auto » mesure la tête si son modèle existe, sinon l'abdomen
+    assert post_image(client, img, pixel_size_mm="0.28").json()["target"] == "abdomen"
+    assert post_image(client, img, target="poumon").status_code == 422
+
+
+def test_analyze_head_is_still_forced_by_the_old_parameter(client, tmp_path, monkeypatch):
+    onnx_dir = tmp_path / "onnx"
+    export_multiclass(onnx_dir, "abdomen_unet", "acouslic", ["fond", "abdomen_optimal", "abdomen_sous_optimal"], 2)
+    monkeypatch.setattr(settings, "models_dir", onnx_dir)
+    registry.reload_models()
+    img = np.full((80, 100), 90, np.uint8)
+    body = post_image(client, img, force_head="true").json()
+    assert body["target"] == "tete" and any("Modèle de la tête absent" in w for w in body["warnings"])
+    body = post_image(client, img, target="abdomen").json()  # sans taille de pixel : mesure en pixels
+    assert body["abdomen"]["unit"] == "px" and body["abdomen"]["quality"] == "sous-optimale"
+    assert any("sous-optimale" in w for w in body["warnings"]) and any("Taille de pixel" in w for w in body["warnings"])
+    models = client.get("/api/models").json()
+    assert models["abdomen"]["module"] == "M3" and models["abdomen"]["classes"][1] == "abdomen_optimal"

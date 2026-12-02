@@ -4,3 +4,30 @@
 [data-testid="stMainBlockContainer"] {
   padding-top: 5rem;
 }
+
+/* sous-titre d'écran (st.caption juste sous st.title) : une ligne lisible, pas une note de bas de page */
+[data-testid="stHeading"] + div [data-testid="stCaptionContainer"] {
+  font-size: 0.95rem;
+}
+
+/* légende des calques de l'image analysée : pastilles de couleur fournies par l'API */
+.fv-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  margin: -0.25rem 0 0.75rem;
+  font-size: 0.85rem;
+  color: #3d4f54;
+}
+.fv-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+.fv-dot {
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 3px;
+  border: 1px solid rgba(27, 42, 47, 0.25);
+}

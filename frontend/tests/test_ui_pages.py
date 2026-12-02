@@ -27,8 +27,11 @@ def by_label(elements, label: str):
     return found[0]
 
 
+PATIENTES = "views/patientes.py"
+
+
 def test_new_patient_opens_her_file(ui, api):
-    at = ui()
+    at = ui(PATIENTES)
     assert texts(at, "title") == ["Patientes"]
     assert "Aucune patiente" in texts(at, "info")[0]
     assert any("API connectée (sqlite)" in c for c in texts(at, "caption"))
@@ -42,7 +45,7 @@ def test_new_patient_opens_her_file(ui, api):
 
 
 def test_patient_code_is_required(ui, api):
-    at = ui()
+    at = ui(PATIENTES)
     by_label(at.button, "Ajouter la patiente").click().run()
     assert texts(at, "error") == ["Le code patiente est obligatoire."]
     assert api.list_patients() == []
@@ -50,7 +53,7 @@ def test_patient_code_is_required(ui, api):
 
 def test_duplicate_code_shows_the_api_message(ui, api):
     api.create_patient("P-0001")
-    at = ui()
+    at = ui(PATIENTES)
     by_label(at.text_input, "Code patiente").input("P-0001")
     by_label(at.button, "Ajouter la patiente").click().run()
     assert any("P-0001 existe déjà" in e for e in texts(at, "error"))
@@ -59,7 +62,7 @@ def test_duplicate_code_shows_the_api_message(ui, api):
 def test_patient_list(ui, api):
     api.create_patient("P-0001", date(2026, 1, 1))
     api.create_patient("P-0002")
-    table = ui().dataframe[0].value
+    table = ui(PATIENTES).dataframe[0].value
     assert sorted(table["Code"]) == ["P-0001", "P-0002"]
     assert "01/01/2026" in list(table["Dernières règles"])
 
@@ -67,7 +70,7 @@ def test_patient_list(ui, api):
 def test_patient_search(ui, api):
     api.create_patient("P-0001")
     api.create_patient("B-0002")
-    at = ui()
+    at = ui(PATIENTES)
     by_label(at.text_input, "Rechercher").input("p-00").run()
     assert list(at.dataframe[0].value["Code"]) == ["P-0001"]
     by_label(at.text_input, "Rechercher").input("X").run()
@@ -180,7 +183,7 @@ def test_login_is_required_when_auth_is_enabled(ui, api, monkeypatch):
 
     by_label(at.text_input, "Mot de passe").input("motdepasse123")
     by_label(at.button, "Créer un compte").click().run()
-    assert not at.exception and texts(at, "title") == ["Patientes"]
+    assert not at.exception and "Que voulez-vous faire ?" in texts(at, "subheader")  # accueil
     assert at.session_state[session.TOKEN_KEY]
     by_label(at.button, "Se déconnecter").click().run()
     assert texts(at, "title") == ["FetoVision"]
@@ -192,3 +195,99 @@ def test_unreachable_api():
     at.run()
     assert not at.exception
     assert any("API injoignable" in e for e in texts(at, "error"))
+
+
+def write_sample(data: Path, rows: list[tuple[str, str, str, str]]) -> None:
+    """Échantillon de démonstration miniature : (chemin, jeu, plan, taille du pixel)."""
+    data.mkdir(parents=True, exist_ok=True)
+    with open(data / "MANIFEST.csv", "w", encoding="utf-8", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["path", "dataset", "kind", "source", "license", "md5", "bytes", "label", "pixel_size_mm",
+                         "hc_mm", "patient", "split"])
+        for path, dataset, label, px in rows:
+            (data / path).parent.mkdir(parents=True, exist_ok=True)
+            ok, png = cv2.imencode(".png", np.full((120, 160), 90, np.uint8))
+            (data / path).write_bytes(png.tobytes())
+            writer.writerow([path, dataset, "image", f"archive.zip:{path}", "CC BY 4.0", "", "", label, px, "",
+                             "1", "test"])
+
+
+def test_home_page_summarizes_and_leads_to_each_task(ui, api):
+    patient = api.create_patient("P-0101", date.today() - timedelta(weeks=20))
+    api.create_patient("P-0102")
+    api.create_exam(patient["id"], date.today(), [{"kind": "hc", "value_mm": 175.0}])
+    at = ui()
+    assert texts(at, "title") == ["FetoVision"]
+    metrics = {m.label: m.value for m in at.metric}
+    assert metrics == {"Patientes": "2", "Examens enregistrés": "1", "Modèles d'IA prêts": "0 sur 4"}
+    assert "M3 · Abdomen fœtal" in "\n".join(texts(at, "markdown"))
+
+    by_label(at.button, "Créer un dossier").click().run()
+    assert texts(at, "title") == ["Patientes"] and at.query_params["nouvelle"] == "1"
+    assert at.expander[0].proto.expanded  # formulaire « Nouvelle patiente » ouvert
+
+    at = ui()
+    choice = by_label(at.selectbox, "Dossier")
+    choice.select_index(choice.options.index("P-0101")).run()
+    by_label(at.button, "Ouvrir le dossier").click().run()
+    assert texts(at, "title") == ["P-0101"]
+
+    at = ui()
+    by_label(at.button, "Ouvrir l'analyse").click().run()
+    assert texts(at, "title") == ["Analyser une échographie"]
+
+
+def test_models_and_data_page(ui, tmp_path):
+    data = tmp_path / "data"
+    (data / "splits").mkdir(parents=True)
+    (data / "catalog.yaml").write_text("""
+datasets:
+  hc18: {title: "HC18 - périmètre céphalique", status: utilisé, modules: [M2, M4], usage: tête, license: CC BY 4.0,
+         size: 177 Mo}
+  focus: {title: "FOCUS", status: prévu, modules: [extension], usage: cœur, license: à vérifier}
+prepared:
+  drive_folder: https://drive.google.com/drive/folders/dossier
+  datasets:
+    hc18_v2: {title: "HC18 préparé (V2)", from: hc18, version: V2, modules: [M2], content: masques pleins,
+              files: {a.zip: {drive_id: x, bytes: 133106345}}}
+""", encoding="utf-8")
+    (data / "splits" / "hc18.csv").write_text("filename,subject,split\n000_HC.png,000,train\n000_2HC.png,000,train\n"
+                                              "001_HC.png,001,test\n002_HC.png,002,exclue\n", encoding="utf-8")
+    at = ui("views/modeles.py")
+    assert texts(at, "title") == ["Modèles et données"]
+    models = at.dataframe[0].value
+    assert list(models["Fichier"]) == ["planes.onnx", "hc18_unet.onnx", "structures_unet.onnx", "abdomen_unet.onnx"]
+    assert set(models["État"]) == {"à entraîner"}
+    datasets = at.dataframe[1].value
+    assert list(datasets["Jeu"]) == ["HC18 - périmètre céphalique", "HC18 préparé (V2)"]  # utilisés d'abord
+    assert list(datasets["Taille"]) == ["177 Mo", "133 Mo"]
+    by_label(at.segmented_control, "Jeux").set_value("Tous").run()
+    assert "FOCUS" in list(at.dataframe[1].value["Jeu"])
+    markdown = "\n".join(texts(at, "markdown"))
+    assert "Entraînement : **2** (1 examen)" in markdown and "Exclues : **1**" in markdown
+    assert any("dossier partagé du Drive" in c for c in texts(at, "caption"))
+
+
+def test_abdomen_and_brain_structures_from_the_analysis_screen(ui, api, tmp_path, abdomen_and_structures_models):
+    patient = api.create_patient("P-0200", date.today() - timedelta(weeks=24))
+    write_sample(tmp_path / "data", [("sample/planes/abdomen.png", "planes", "Fetal abdomen", "0.28")])
+    at = ui("views/analyse.py", patiente=str(patient["id"]))
+    by_label(at.segmented_control, "Source").set_value("Démonstration").run()
+    by_label(at.segmented_control, "Mesurer").set_value("abdomen").run()
+    by_label(at.button, "Analyser l'image").click().run()
+    assert not at.exception
+    metrics = {m.label: m.value for m in at.metric}
+    assert metrics["PA"].endswith(" mm") and metrics["AG (PA)"].endswith(" j")
+    assert any("Coupe optimale" in m for m in texts(at, "markdown"))
+    by_label(at.button, "Ajouter à son suivi").click().run()
+    assert not at.exception and texts(at, "title") == ["P-0200"]
+    (exam,) = api.list_exams(patient["id"])
+    assert [(m["kind"], m["source"]) for m in exam["measurements"]] == [("ac", "ia")]
+
+    at = ui("views/analyse.py")
+    by_label(at.segmented_control, "Source").set_value("Démonstration").run()
+    by_label(at.segmented_control, "Mesurer").set_value("tete").run()
+    by_label(at.button, "Analyser l'image").click().run()
+    markdown = "\n".join(texts(at, "markdown"))
+    assert "Cerveau : visible" in markdown and "Ventricules latéraux : non visibles" in markdown
+    assert any("Modèle de la tête absent" in w for w in texts(at, "warning"))

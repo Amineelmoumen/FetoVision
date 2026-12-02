@@ -29,8 +29,14 @@ def reload_models() -> dict:
     return get_models()
 
 
+MODULES = {"planes": "M1", "head": "M2", "structures": "M2, M5", "abdomen": "M3"}
+
+
 def describe() -> dict:
+    """Modèles chargés : fichier, architecture, date d'export, métriques de validation, classes."""
     models = get_models()
-    return {key: {"file": str(m.path.name), "model_name": m.meta.get("model_name"),
-                  "exported_at": m.meta.get("exported_at"), "metrics": m.meta.get("metrics", {})}
+    return {key: {"file": str(m.path.name), "module": MODULES.get(key), "task": m.meta.get("task"),
+                  "model_name": m.meta.get("model_name"), "exported_at": m.meta.get("exported_at"),
+                  "metrics": m.meta.get("metrics", {}), "classes": m.meta.get("classes"),
+                  "trained_from_scratch": m.meta.get("trained_from_scratch")}
             for key, m in models.items()}

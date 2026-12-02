@@ -15,7 +15,7 @@ from fetovision_ui import session
 from fetovision_ui.api import ApiError, api_url
 
 HERE = Path(__file__).resolve().parent
-MODEL_NAMES = {"planes": "plans", "head": "tête"}
+MODEL_NAMES = {"planes": "plans", "head": "tête", "structures": "structures", "abdomen": "abdomen"}
 
 st.set_page_config(page_title="FetoVision", page_icon=":material/pregnancy:", layout="wide")
 st.logo(str(HERE / "static" / "logo.svg"), size="large")
@@ -31,10 +31,13 @@ if health and health["auth_enabled"] and not session.logged_in():
     pages = [st.Page("views/connexion.py", title="Connexion", icon=":material/login:")]
 else:
     pages = [
-        st.Page("views/patientes.py", title="Patientes", icon=":material/groups:", default=True),
+        st.Page("views/accueil.py", title="Accueil", icon=":material/home:", default=True),
+        st.Page("views/patientes.py", title="Patientes", icon=":material/groups:", url_path="patientes"),
         st.Page("views/dossier.py", title="Dossier patiente", icon=":material/folder_shared:", url_path="dossier"),
         st.Page("views/analyse.py", title="Analyser une échographie", icon=":material/image_search:",
                 url_path="analyse"),
+        st.Page("views/modeles.py", title="Modèles et données", icon=":material/model_training:",
+                url_path="modeles"),
     ]
 # navigation en haut : toute la largeur reste aux pages, sur ordinateur comme sur tablette
 page = st.navigation(pages, position="top")
