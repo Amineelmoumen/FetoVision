@@ -1,0 +1,161 @@
+{
+  "name": "FetoVision · rapport hebdomadaire",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## FetoVision · rapport hebdomadaire\nChaque lundi à 8 h : lit `GET /api/stats?days=7` (avec le secret partagé, sans compte), met les chiffres en forme (nœud Code) et envoie le rapport par e-mail.\n\nAdresse de l'API : `http://backend:8000` avec Docker Compose, sinon `http://host.docker.internal:8000` (n8n en conteneur, API sur le poste) ou `http://127.0.0.1:8000`.",
+        "height": 240,
+        "width": 420,
+        "color": 4
+      },
+      "id": "dd089d6e-aa8f-5259-a99d-10091dbff13d",
+      "name": "Mode d'emploi",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -460,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "5d465645-ffb3-557d-951d-07c66b5760a6",
+      "name": "Chaque lundi à 8 h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "http://backend:8000/api/stats",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "days",
+              "value": "7"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "1adb6ad4-b267-59aa-90bb-a1da8f700c90",
+      "name": "Statistiques de la semaine",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "fvSecretPartage01",
+          "name": "FetoVision · secret partagé"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Synthèse lisible de GET /api/stats?days=7 (chiffres agrégés, aucune donnée de patiente)\nconst s = $input.first().json;\nconst pct = (v) => (v === null || v === undefined) ? '—' : `${Math.round(v * 100)} %`;\nconst ms = (v) => (v === null || v === undefined) ? '—' : `${Math.round(v)} ms`;\nconst r = s.review;\nconst rows = [\n  [\"Requêtes de l'API\", s.totals.requests],\n  ['Temps de réponse (p95)', ms(s.latency.p95_ms)],\n  ['Erreurs serveur', `${s.totals.server_errors} (${pct(s.latency.error_rate)})`],\n  [\"Analyses d'échographies\", s.totals.analyses],\n  [\"Mesures proposées par l'IA\", r.proposed],\n  ['Validées sans correction', pct(r.acceptance_rate)],\n  ['Écart moyen des corrections', r.correction_mae_mm === null ? '—' : `${r.correction_mae_mm} mm`],\n  ['Mesures encore à valider', r.pending],\n  ['Alertes de croissance en cours', s.totals.growth_alerts],\n];\nconst cell = 'style=\"padding:6px 10px;border-bottom:1px solid #e2e8f0\"';\nconst html = `<div style=\"font-family:Arial,sans-serif;max-width:560px\">`\n  + `<h2 style=\"color:#0f766e\">FetoVision · semaine du ${s.since.slice(0, 10).split('-').reverse().join('/')}</h2>`\n  + `<table style=\"border-collapse:collapse\">`\n  + rows.map(([k, v]) => `<tr><td ${cell}>${k}</td><td ${cell}><b>${v}</b></td></tr>`).join('')\n  + `</table><p style=\"color:#64748b;font-size:12px\">Rapport automatique n8n · données agrégées, sans information identifiante.</p></div>`;\nreturn [{ json: {\n  subject: `FetoVision · semaine : ${s.totals.analyses} analyse(s), ${s.totals.growth_alerts} alerte(s) de croissance`,\n  html,\n} }];"
+      },
+      "id": "7150e360-0184-5ace-9584-4ca62492d742",
+      "name": "Mise en forme",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "fetovision@cabinet.example",
+        "toEmail": "equipe@cabinet.example",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "7d50e3f9-811e-53ec-9cdb-da478eb208ff",
+      "name": "E-mail à l'équipe",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        780,
+        300
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "fvSmtpCabinet0001",
+          "name": "SMTP du cabinet"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Chaque lundi à 8 h": {
+      "main": [
+        [
+          {
+            "node": "Statistiques de la semaine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Statistiques de la semaine": {
+      "main": [
+        [
+          {
+            "node": "Mise en forme",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mise en forme": {
+      "main": [
+        [
+          {
+            "node": "E-mail à l'équipe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Africa/Casablanca"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

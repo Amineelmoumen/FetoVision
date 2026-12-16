@@ -1,8 +1,12 @@
 # Démo complète : PostgreSQL + API FastAPI + interface Streamlit (http://localhost:8501).
 #   docker compose up --build
+# Avec l'automatisation n8n (http://localhost:5678, voir automation/n8n/README.md) :
+#   docker compose --profile automation up --build
+#   (.env : N8N_WEBHOOK_URL=http://n8n:5678/webhook/fetovision et N8N_SECRET=<secret partagé>)
 # Les modèles exportés dans models/onnx sont montés en lecture seule dans l'API ; l'échantillon
 # d'images de data/sample (et son manifeste) dans l'interface, pour les démonstrations, avec le
-# catalogue des données et les découpages (écran « Modèles et données »).
+# catalogue des données, les découpages et les workflows n8n (écrans « Modèles et données »,
+# « Automatisations »).
 services:
   db:
     image: postgres:16-alpine
@@ -27,6 +31,9 @@ services:
       MODELS_DIR: /models
       AUTH_ENABLED: ${AUTH_ENABLED:-false}
       JWT_SECRET: ${JWT_SECRET:-change-me-in-production-0123456789abcdef}
+      N8N_WEBHOOK_URL: ${N8N_WEBHOOK_URL:-}
+      N8N_SECRET: ${N8N_SECRET:-}
+      UI_URL: ${UI_URL:-http://localhost:8501}
     volumes:
       - ./models/onnx:/models:ro
     depends_on:
@@ -50,11 +57,31 @@ services:
       - ./data/MANIFEST.csv:/data/MANIFEST.csv:ro
       - ./data/catalog.yaml:/data/catalog.yaml:ro
       - ./data/splits:/data/splits:ro
+      - ./automation/n8n:/automation/n8n:ro
     depends_on:
       backend:
         condition: service_healthy
     ports:
       - "8501:8501"
 
+  # Automatisation (TP4) : démarré seulement avec --profile automation
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:3.6.4
+    profiles: ["automation"]
+    environment:
+      GENERIC_TIMEZONE: Africa/Casablanca
+      TZ: Africa/Casablanca
+      N8N_HOST: localhost
+      N8N_PORT: 5678
+      N8N_PROTOCOL: http
+      WEBHOOK_URL: http://localhost:5678/
+      N8N_SECURE_COOKIE: "false"   # démo locale en http://localhost
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./automation/n8n:/workflows:ro   # import : n8n import:workflow --input=/workflows/fetovision_alertes.json
+    ports:
+      - "5678:5678"
+
 volumes:
   pgdata:
+  n8n_data:

@@ -5,6 +5,9 @@ GET /api/stats?days=N agrège les journaux sur les N derniers jours (UTC) :
 - IA : analyses par jour, plans reconnus, durée par étape, décisions des médecins sur les
   mesures proposées (taux d'acceptation, écart moyen des corrections) ;
 - automatisations : événements envoyés à n8n ; modèles : métriques de validation.
+
+Lecture par un compte connecté, ou par le rapport hebdomadaire de n8n avec le secret partagé
+(en-tête X-FetoVision-Secret) : ces chiffres sont agrégés, sans donnée de patiente.
 """
 from __future__ import annotations
 
@@ -19,11 +22,11 @@ from ..database import get_db
 from ..models import (CORRECTED, PENDING, REJECTED, VALIDATED, AnalysisLog, AutomationEvent, Exam, Measurement,
                       RequestLog)
 from ..schemas import DayCount, ModelScore, RouteStat, Share, StatsOut
-from ..security import current_user
+from ..security import reader_or_automation
 from ..services import clinic, registry
 from ..services.monitoring import percentile
 
-router = APIRouter(prefix="/api/stats", tags=["suivi"], dependencies=[Depends(current_user)])
+router = APIRouter(prefix="/api/stats", tags=["suivi"], dependencies=[Depends(reader_or_automation)])
 STAGES = ("decode", "planes", "segmentation", "render")
 TOP_ROUTES = 8
 

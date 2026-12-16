@@ -1,0 +1,31 @@
+{
+  "event": "alerte.croissance",
+  "event_label": "Alerte de croissance",
+  "event_id": 1,
+  "created_at": "2026-12-16T09:30:00+00:00",
+  "source": "FetoVision",
+  "disclaimer": "Aide à la décision : l'interprétation doit être validée par un médecin.",
+  "patient": {
+    "id": 3,
+    "code": "P-0003"
+  },
+  "exam": {
+    "id": 12,
+    "date": "2026-12-16",
+    "ga_label": "30 SA + 0 j",
+    "efw_g": 974,
+    "efw_percentile": 0.2,
+    "growth": {
+      "code": "sga_severe",
+      "label": "PAG sévère (< p3) : suspicion de RCIU, avis médical",
+      "alert": true
+    },
+    "provisional": false,
+    "measurements_mm": {
+      "hc": 250.0,
+      "ac": 220.0,
+      "fl": 50.0
+    }
+  },
+  "link": "http://localhost:8501/dossier?id=3"
+}

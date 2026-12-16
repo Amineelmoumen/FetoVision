@@ -12,12 +12,13 @@ requêtes viennent du « poste local », administrateur, sans connexion.
 """
 from __future__ import annotations
 
+import hmac
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from pwdlib import PasswordHash
 from sqlalchemy.orm import Session
@@ -46,6 +47,7 @@ class LocalUser:
 
 
 LOCAL_USER = LocalUser()
+AUTOMATION_USER = LocalUser(id=-1, email="n8n", full_name="Automatisation n8n", role="automatisation")
 Account = User | LocalUser
 
 
@@ -101,3 +103,16 @@ def require_role(*roles: str) -> Callable[..., Account]:
 
 
 require_admin = require_role("admin")
+
+
+def reader_or_automation(request: Request, token: str | None = Depends(oauth2_scheme),
+                         db: Session = Depends(get_db)) -> Account:
+    """Compte connecté, ou le workflow n8n qui présente le secret partagé (X-FetoVision-Secret).
+
+    Réservé aux statistiques agrégées (aucune donnée de patiente) : le rapport hebdomadaire
+    de n8n les lit sans compte ni jeton qui expire.
+    """
+    secret = request.headers.get("X-FetoVision-Secret", "")
+    if settings.n8n_secret and secret and hmac.compare_digest(secret.encode(), settings.n8n_secret.encode()):
+        return AUTOMATION_USER
+    return current_user(token, db)

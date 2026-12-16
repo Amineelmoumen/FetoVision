@@ -125,6 +125,17 @@ def test_growth_alert_is_sent_to_n8n(client, n8n):
     assert status["enabled"] and status["secret"] and status["target"] == "n8n.test:5678"  # jamais le chemin
 
 
+def test_weekly_report_reads_stats_with_the_shared_secret(client, n8n, monkeypatch):
+    monkeypatch.setattr(settings, "auth_enabled", True)
+    assert client.get("/api/stats").status_code == 401
+    assert client.get("/api/stats", headers={"X-FetoVision-Secret": "faux"}).status_code == 401
+    ok = client.get("/api/stats", params={"days": 7}, headers={"X-FetoVision-Secret": "s3cret"})
+    assert ok.status_code == 200 and ok.json()["days"] == 7
+    assert client.get("/api/patients", headers={"X-FetoVision-Secret": "s3cret"}).status_code == 401
+    monkeypatch.setattr(settings, "n8n_secret", "")
+    assert client.get("/api/stats", headers={"X-FetoVision-Secret": ""}).status_code == 401
+
+
 def test_n8n_failures_are_recorded(client, n8n):
     _, state = n8n
     state["reply"] = lambda request: httpx.Response(500, text="workflow inactif")

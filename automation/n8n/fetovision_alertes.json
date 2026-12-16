@@ -1,0 +1,284 @@
+{
+  "name": "FetoVision · alertes de croissance et journal",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## FetoVision · alertes de croissance\nL'API FetoVision poste ici chaque **nouvel examen** et chaque **alerte de croissance** (poids fœtal hors de p10-p90).\n\n1. Identifiants : **Header Auth** « FetoVision · secret partagé » (nom `X-FetoVision-Secret`, valeur = `N8N_SECRET` de l'API), **SMTP** et **Google Sheets**.\n2. Classeur Google Sheets avec une feuille **Journal** (colonnes créées au premier envoi).\n3. Activer le workflow, puis `N8N_WEBHOOK_URL=http://<hôte n8n>:5678/webhook/fetovision` côté API.\n\nCode pseudonyme uniquement : jamais de nom de patiente.",
+        "height": 300,
+        "width": 420,
+        "color": 5
+      },
+      "id": "e42c15cc-63ed-5ec1-bea8-99f94562e0d9",
+      "name": "Mode d'emploi",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -460,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fetovision",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "be874dea-766f-57cd-ad1e-c8bff861249a",
+      "name": "Événement FetoVision",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "8b9e78c0-db2c-5c7a-a49f-a85466adc68f",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "fvSecretPartage01",
+          "name": "FetoVision · secret partagé"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "REMPLACER_PAR_L_ID_DU_CLASSEUR",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Journal",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date": "={{ $json.body.created_at }}",
+            "Événement": "={{ $json.body.event_label }}",
+            "Patiente": "={{ $json.body.patient ? $json.body.patient.code : '' }}",
+            "Examen": "={{ $json.body.exam ? $json.body.exam.date : '' }}",
+            "Terme": "={{ $json.body.exam ? $json.body.exam.ga_label : '' }}",
+            "EPF (g)": "={{ $json.body.exam ? $json.body.exam.efw_g : '' }}",
+            "Percentile": "={{ $json.body.exam ? $json.body.exam.efw_percentile : '' }}",
+            "Interprétation": "={{ $json.body.exam && $json.body.exam.growth ? $json.body.exam.growth.label : '' }}",
+            "Mesures provisoires": "={{ $json.body.exam ? ($json.body.exam.provisional ? 'oui' : 'non') : '' }}",
+            "Lien": "={{ $json.body.link || '' }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Événement",
+              "displayName": "Événement",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Patiente",
+              "displayName": "Patiente",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Examen",
+              "displayName": "Examen",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Terme",
+              "displayName": "Terme",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "EPF (g)",
+              "displayName": "EPF (g)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Percentile",
+              "displayName": "Percentile",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Interprétation",
+              "displayName": "Interprétation",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Mesures provisoires",
+              "displayName": "Mesures provisoires",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Lien",
+              "displayName": "Lien",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b77e61a2-2a93-534d-b3ce-eb3d10a1dd9b",
+      "name": "Journal Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        320,
+        440
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "fvGoogleSheets001",
+          "name": "Google Sheets"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "33617127-4bfe-5744-89e9-605edf8b0499",
+              "leftValue": "={{ $json.body.event }}",
+              "rightValue": "alerte.croissance",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "1d1fbb38-6717-5973-8991-05714a772e42",
+      "name": "Alerte de croissance ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        320,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "fetovision@cabinet.example",
+        "toEmail": "medecin@cabinet.example",
+        "subject": "=FetoVision · alerte de croissance · {{ $json.body.patient.code }}",
+        "emailFormat": "html",
+        "html": "=<div style=\"font-family:Arial,sans-serif;max-width:560px\"><h2 style=\"color:#c2410c;margin:0 0 8px\">Alerte de croissance · {{ $json.body.patient.code }}</h2><p>Examen du <b>{{ $json.body.exam.date.split('-').reverse().join('/') }}</b> ({{ $json.body.exam.ga_label }}) : poids fœtal estimé <b>{{ $json.body.exam.efw_g }} g</b>, percentile <b>{{ $json.body.exam.efw_percentile < 1 ? 'inférieur à p1' : 'p' + Math.round($json.body.exam.efw_percentile) }}</b>.</p><p style=\"padding:10px 12px;background:#fff7ed;border-left:4px solid #c2410c\">{{ $json.body.exam.growth.label }}</p><p>{{ $json.body.exam.provisional ? 'Attention : certaines mesures de l\\'IA sont encore à valider.' : 'Mesures validées par le médecin.' }}</p><p><a href=\"{{ $json.body.link }}\" style=\"color:#0f766e\">Ouvrir le dossier dans FetoVision</a></p><p style=\"color:#64748b;font-size:12px\">{{ $json.body.disclaimer }} Message automatique (événement n° {{ $json.body.event_id }}), sans donnée identifiante : code pseudonyme uniquement.</p></div>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "565d1d0f-c346-5e51-88ec-69c6698c7c27",
+      "name": "E-mail au médecin",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        620,
+        160
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "fvSmtpCabinet0001",
+          "name": "SMTP du cabinet"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Événement FetoVision": {
+      "main": [
+        [
+          {
+            "node": "Alerte de croissance ?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Journal Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alerte de croissance ?": {
+      "main": [
+        [
+          {
+            "node": "E-mail au médecin",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "active": false,
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Africa/Casablanca",
+    "saveManualExecutions": true
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
