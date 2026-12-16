@@ -119,7 +119,7 @@ def latency_figure(stats: dict, pal: dict) -> go.Figure:
     _layout(fig, pal, max(220, 46 * len(routes) + 70), barmode="group", bargap=0.3)
     fig.update_layout(legend_traceorder="normal")
     # échelle logarithmique : l'analyse d'image (secondes) écraserait sinon les autres routes (millisecondes)
-    fig.update_xaxes(title="Temps de réponse (ms, échelle log.)", type="log")
+    fig.update_xaxes(title="Temps de réponse (ms, échelle log.)", type="log", dtick=1)  # 1, 10, 100, 1000 ms
     fig.update_yaxes(automargin=True, tickfont=dict(family="Atkinson Hyperlegible Mono, monospace", size=12))
     return fig
 
