@@ -1,13 +1,15 @@
 # Segmentation de la tête fœtale (HC18) + mesure du périmètre céphalique, from scratch.
 # Toute valeur peut être surchargée en ligne de commande : train.epochs=150 model.base_channels=48
 experiment: hc18-segmentation
+task: hc18                      # masque binaire de la tête (M2)
 seed: 42
 device: auto
 
 data:
   source: hc18                  # hc18 | synthetic (test rapide sans données)
-  root: data/raw/hc18
-  val_fraction: 0.15            # découpage groupé par patiente (plusieurs images par patiente)
+  root: data/raw/hc18_v2        # jeu préparé (download_data.py --prepares) ; archive Zenodo : data/raw/hc18
+  split_file: data/splits/hc18.csv   # découpage de référence de l'équipe (exclue = quasi-doublon)
+  val_fraction: 0.15            # sans split_file seulement : découpage calculé par examen
   test_fraction: 0.15
   height: 256                   # images HC18 : 800 x 540 -> 384 x 256 (multiples de 16)
   width: 384

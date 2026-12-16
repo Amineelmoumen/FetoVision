@@ -2,10 +2,13 @@
 
     python -m fetovision_ai.export_onnx models/planes/<run>/best.pt
     python -m fetovision_ai.export_onnx models/hc18/<run>/best.pt
+    python -m fetovision_ai.export_onnx models/hc18_structures/<run>/best.pt
+    python -m fetovision_ai.export_onnx models/acouslic/<run>/best.pt
 
-Produit models/onnx/planes.onnx (+ .json) ou models/onnx/hc18_unet.onnx (+ .json).
-Le fichier .json décrit le prétraitement : le backend le lit pour reproduire
-exactement celui de l'entraînement.
+Produit dans models/onnx/ : planes.onnx, hc18_unet.onnx (tête), structures_unet.onnx
+(cerveau, CSP, ventricules) ou abdomen_unet.onnx (PA), chacun avec son fichier .json.
+Le fichier .json décrit le prétraitement et la sortie (classes, sigmoïde ou softmax) : le
+backend le lit pour reproduire exactement l'entraînement.
 """
 from __future__ import annotations
 
@@ -22,14 +25,15 @@ from .models import build_classifier, build_segmenter
 from .paths import ONNX_DIR, resolve
 from .utils import save_json
 
-OUTPUT_NAMES = {"planes": "planes", "hc18": "hc18_unet"}
+OUTPUT_NAMES = {"planes": "planes", "hc18": "hc18_unet", "hc18_structures": "structures_unet",
+                "acouslic": "abdomen_unet"}
 
 
 def load_checkpoint(path: str | Path) -> tuple[torch.nn.Module, dict]:
     ckpt = torch.load(resolve(path), map_location="cpu", weights_only=True)
     if ckpt["task"] == "planes":
         model = build_classifier(ckpt["model_name"], **ckpt["model_kwargs"])
-    elif ckpt["task"] == "hc18":
+    elif ckpt["task"] in OUTPUT_NAMES:
         model = build_segmenter(ckpt["model_name"], **ckpt["model_kwargs"])
     else:
         raise ValueError(f"Tâche inconnue dans le checkpoint : {ckpt['task']}")
@@ -95,7 +99,9 @@ def export(checkpoint: str | Path, out_dir: str | Path = ONNX_DIR, opset: int = 
                     preprocess=ckpt.get("preprocess", "letterbox_square"))
     else:
         meta.update(input_height=int(ckpt["input_height"]), input_width=int(ckpt["input_width"]),
-                    threshold=0.5)
+                    activation=ckpt.get("activation", "sigmoid"), threshold=0.5)
+        if ckpt.get("activation") == "softmax":  # une sortie par classe (0 = fond)
+            meta["classes"] = list(ckpt["classes"])
     save_json(meta, onnx_path.with_suffix(".json"))
     status = "OK" if max_diff < 1e-3 else "ATTENTION (écart élevé)"
     print(f"Export {task} -> {onnx_path}  | écart max torch/onnx = {max_diff:.2e} [{status}]")

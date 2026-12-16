@@ -9,6 +9,8 @@ on:
     branches-ignore: [main]
     paths:
       - data/catalog.yaml
+      - data/splits/hc18.csv          # découpages de référence : l'échantillon suit la partie test
+      - data/splits/acouslic.csv
       - scripts/build_data_sample.py
       - ai/src/fetovision_ai/data/splits.py
       - ai/src/fetovision_ai/data/tables.py

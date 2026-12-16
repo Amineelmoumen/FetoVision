@@ -34,7 +34,8 @@ est conservé tel quel.
 2. Double-cliquez sur **`start_all.bat`** : l'API et l'interface s'ouvrent dans le navigateur
    (http://localhost:8501). Des images de démonstration sont déjà dans `data/sample`.
 3. Pour entraîner les modèles, double-cliquez sur **`download_data.bat`** (jeux publics complets,
-   environ 2,3 Go).
+   environ 2,3 Go), puis lancez `python scripts/download_data.py --prepares` dans
+   `terminal_fetovision.bat` (jeux préparés par l'équipe sur le Drive, environ 1,9 Go).
 
 Autres raccourcis : `terminal_fetovision.bat` (terminal avec l'environnement activé),
 `start_tools.bat` (JupyterLab + MLflow). Rapport de vérification : `logs/check_env.txt`.
@@ -47,6 +48,7 @@ source .venv/bin/activate
 uvicorn app.main:app --reload --app-dir backend     # API : http://127.0.0.1:8000/docs
 (cd frontend && streamlit run streamlit_app.py)     # interface : http://localhost:8501
 python scripts/download_data.py                     # jeux complets, pour l'entraînement
+python scripts/download_data.py --prepares          # jeux préparés par l'équipe (Drive)
 ```
 
 Toutes les commandes se lancent depuis la racine du repo. L'API et l'interface restent au premier
@@ -73,19 +75,23 @@ Le dossier [`data/`](data/README.md) rassemble toutes les données du projet :
 |---|---|
 | `data/catalog.yaml` | Catalogue de tous les jeux : source, DOI, licence, fichiers et MD5, modules du cahier des charges |
 | `data/metadata/` | Métadonnées officielles (taille du pixel, PC de référence, plans, patientes) |
-| `data/splits/` | Découpages train / val / test **par patiente**, identiques à ceux de l'entraînement |
+| `data/splits/` | Découpages train / val / test **par patiente**, lus par l'entraînement (HC18 et ACOUSLIC-AI : référence de l'équipe) |
 | `data/sample/` | Échantillon d'images (CC BY 4.0) pour les tests et la démonstration |
 | `data/MANIFEST.csv` | Origine, licence et MD5 de chaque fichier versionné |
 
 `python scripts/download_data.py` télécharge les jeux complets depuis Zenodo dans `data/raw/`,
-vérifie les sommes MD5 et reprend un téléchargement interrompu.
+vérifie les sommes MD5 et reprend un téléchargement interrompu. `--prepares` ajoute les jeux
+préparés par l'équipe (Google Drive partagé) : ce sont eux qu'utilisent les entraînements de
+segmentation. `python scripts/check_prepared_data.py` les contrôle avant d'entraîner.
 
 | Jeu | Rôle dans le projet | Taille |
 |---|---|---|
-| HC18 | segmentation de la tête + PC de référence | 177 Mo |
+| HC18 V2 (préparé) | segmentation de la tête + PC de référence (`hc18_v2`) | 133 Mo |
+| Structures sur HC18 (préparé) | cerveau, CSP, ventricules (`hc18_structures`) | 3 Mo |
+| ACOUSLIC-AI 2D (préparé) | abdomen fœtal et périmètre abdominal (`acouslic_2d`) | 1,8 Go |
 | FETAL_PLANES_DB | classification des 6 plans | 2,1 Go |
 | Afrique (5 pays) | test de généralisation sur échographes modestes | 43 Mo |
-| ACOUSLIC-AI v1.1 | périmètre abdominal (à la demande : `download_data.py acouslic`) | 38 Go |
+| HC18, ACOUSLIC-AI v1.1 | jeux publics d'origine (`download_data.py hc18`, `acouslic` à la demande, 38 Go) | 177 Mo, 38 Go |
 
 ## Entraîner les modèles
 
@@ -96,17 +102,25 @@ Depuis `terminal_fetovision.bat` (ou avec `.venv` activé), à la racine du repo
 python -m fetovision_ai.train_segmentation data.source=synthetic train.epochs=2
 python -m fetovision_ai.train_classifier data.source=synthetic train.epochs=2
 
-# Segmentation de la tête (HC18) : Dice + erreur sur le PC en mm
+# Segmentation de la tête (HC18 V2) : Dice + erreur sur le PC en mm
 python -m fetovision_ai.train_segmentation
 python -m fetovision_ai.train_segmentation model.name=attention_unet train.epochs=150
+
+# Structures cérébrales (cerveau, CSP, ventricules) : Dice par structure
+python -m fetovision_ai.train_segmentation --config ai/configs/hc18_structures.yaml
+
+# Abdomen (ACOUSLIC-AI 2D, M3) : Dice, coupe optimale reconnue, erreur sur le PA en mm
+python -m fetovision_ai.train_segmentation --config ai/configs/acouslic_segmentation.yaml
 
 # Classification des plans (FETAL_PLANES_DB, test externe sur le jeu africain)
 python -m fetovision_ai.train_classifier
 python -m fetovision_ai.train_classifier model.name=efficientnet_b0 train.batch_size=32
 
 # Export pour l'application (puis « Recharger les modèles » dans l'interface)
-python -m fetovision_ai.export_onnx models/hc18/<run>/best.pt
-python -m fetovision_ai.export_onnx models/planes/<run>/best.pt
+python -m fetovision_ai.export_onnx models/hc18/<run>/best.pt              # hc18_unet.onnx
+python -m fetovision_ai.export_onnx models/hc18_structures/<run>/best.pt   # structures_unet.onnx
+python -m fetovision_ai.export_onnx models/acouslic/<run>/best.pt          # abdomen_unet.onnx
+python -m fetovision_ai.export_onnx models/planes/<run>/best.pt            # planes.onnx
 
 # Analyse d'une image en ligne de commande
 python -m fetovision_ai.infer image.png --pixel-size 0.12 --overlay resultat.png
@@ -124,7 +138,7 @@ puis on exporte en ONNX en local.
 **nnU-Net (référence forte, from scratch)** :
 
 ```bash
-python scripts/nnunet_prepare_hc18.py          # mêmes patientes de test que notre U-Net
+python scripts/nnunet_prepare_hc18.py          # même partie test que notre U-Net
 nnUNetv2_plan_and_preprocess -d 501 --verify_dataset_integrity
 nnUNetv2_train 501 2d 0                        # puis folds 1 à 4
 ```
@@ -158,13 +172,52 @@ données entre images d'une même grossesse) et versionnés dans `data/splits/`.
 | Les deux | `start_all.bat` | http://localhost:8501 |
 | Tout en Docker (PostgreSQL + API + interface) | `docker compose up --build` | http://localhost:8501 |
 
-L'interface permet de créer des patientes (code pseudonyme uniquement), de saisir les mesures
-d'un examen, de suivre l'estimation du poids fœtal sur les percentiles de Hadlock, de
-télécharger un compte rendu PDF et d'analyser une échographie (PNG, JPG ou DICOM, ou une image
-de démonstration de `data/sample`) avec les modèles exportés. Elle ne fait aucun calcul
-clinique : tout passe par l'API (`FETOVISION_API_URL`, défaut http://127.0.0.1:8000).
+| Avec l'automatisation n8n | `docker compose --profile automation up --build` | http://localhost:5678 |
 
-Authentification des médecins : `AUTH_ENABLED=true` dans `.env`.
+L'interface ne fait aucun calcul clinique : tout passe par l'API (`FETOVISION_API_URL`, défaut
+http://127.0.0.1:8000). Deux thèmes : **sombre** « salle d'échographie » (par défaut) et **clair**
+« papier clinique », au choix dans la barre latérale et mémorisés par le navigateur. Police
+Atkinson Hyperlegible (chiffres faciles à distinguer), servie par l'interface elle-même.
+
+| Écran | Ce qu'on y fait |
+|---|---|
+| Poste de travail | Ce qui attend une décision : mesures de l'IA à valider (« Tout valider »), alertes de croissance, échographies T1/T2/T3 à programmer ; raccourcis |
+| Patientes | Liste avec terme, trimestre, dernier EPF, croissance, mesures à valider ; recherche (côté API) et filtres ; création d'un dossier (code pseudonyme uniquement) |
+| Dossier patiente | Frise de la grossesse (trimestres, échographies recommandées, examens), courbe de croissance Plotly (percentiles de Hadlock), examens en lectures d'étrier : **valider, corriger ou rejeter** chaque mesure de l'IA ; modification du dossier et des examens, compte rendu PDF |
+| Analyser une échographie | L'écran de l'échographe : image et calques (contour, structures), plan reconnu et sa confiance, temps de calcul par étape, mesures (PC, BIP, DFO, PA) ; ajout au suivi, mesures « à valider » |
+| Tableau de bord | Requêtes et erreurs par jour, temps de réponse par route (p50, p95), plans reconnus, décisions des médecins sur l'IA (taux d'acceptation, écart des corrections), durée d'une analyse par étape, scores des modèles |
+| Modèles et données | Modèles chargés (module, architecture, date d'export, score de validation), jeux de données et découpages par patiente |
+| Automatisations (admin) | État du webhook n8n, schéma des deux workflows, test d'envoi, derniers événements |
+| Comptes et audit (admin) | Rôles et activation des comptes, journal d'audit de chaque action |
+
+### Comptes et rôles
+
+`AUTH_ENABLED=false` (défaut, poste de développement) : pas de connexion, le poste local a tous
+les droits. Avec `AUTH_ENABLED=true` : connexion par e-mail et mot de passe (jeton JWT), deux rôles.
+
+| Rôle | Peut |
+|---|---|
+| `medecin` | consulter, créer et modifier dossiers et examens, valider, corriger ou rejeter les mesures de l'IA |
+| `admin` | tout, plus : suppressions, rechargement des modèles, comptes et journal d'audit, test de l'automatisation |
+
+Une inscription crée toujours un compte `medecin`. Le premier administrateur se crée en ligne de
+commande (mot de passe demandé sans écho), les suivants depuis l'écran « Comptes et audit » :
+
+```bash
+python scripts/create_admin.py --email admin@cabinet.ma --name "Dr Admin"
+python scripts/create_admin.py --email dr@cabinet.ma --promote   # compte existant -> admin
+```
+
+### Notions du cours appliquées
+
+| Séance du cours | Dans FetoVision |
+|---|---|
+| 1. Architecture, observabilité | Interface, API, base, IA et automatisation séparées ; temps de chaque requête (en-tête `X-Process-Time-Ms`), journal par route, `GET /api/stats` et écran Tableau de bord |
+| 2-3. FastAPI | Routes par domaine (`APIRouter`), schémas Pydantic d'entrée et de sortie (`response_model`), codes 201/204/401/403/404/409/422/503, dépendances (`Depends` : session, compte, rôle, pagination), modèles chargés au démarrage, documentation `/docs` |
+| 4. Base de données | SQLAlchemy 2, CRUD complet (POST, GET, PUT, PATCH, DELETE), 409 sur doublon, `rollback`, mise à niveau des bases existantes au démarrage |
+| 5. Streamlit | Navigation par sections, thèmes, formulaires et fenêtres (`st.dialog`), tableaux interactifs, graphiques Plotly, appels de l'API avec délai et gestion d'erreur |
+| 6. Authentification | Argon2, JWT (`sub`, `role`, `iat`, `exp`), 401 contre 403, rôles vérifiés par l'API à chaque requête, jeton gardé dans la session Streamlit, déconnexion |
+| TP4. n8n | Webhook protégé, IF, e-mail, Google Sheets, planification, HTTP Request et Code : [automation/n8n/](automation/n8n/README.md) |
 
 ## Organisation du dépôt
 
@@ -176,7 +229,8 @@ FetoVision/
 │   ├── src/fetovision_ai/  données, découpages, modèles (from scratch), entraînement, export ONNX
 │   └── tests/
 ├── core/fetovision_core/   biométrie, formules cliniques, inférence ONNX (partagé IA + API)
-├── backend/app/            API FastAPI : patientes, examens, analyse, rapports PDF
+├── backend/app/            API FastAPI : patientes, examens, analyse, rôles, suivi, rapports PDF
+├── automation/n8n/         workflows n8n (alertes de croissance, rapport hebdomadaire)
 ├── frontend/               interface Streamlit (pages, client de l'API, tests)
 ├── data/                   catalogue, métadonnées, découpages, échantillon (voir data/README.md)
 ├── docs/                   cahier des charges, décisions, feuille de route

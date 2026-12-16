@@ -23,6 +23,23 @@ def iou_per_sample(logits: torch.Tensor, target: torch.Tensor, threshold: float 
     return torch.where(union > 0, inter / union.clamp(min=1e-6), torch.ones_like(union))
 
 
+@torch.no_grad()
+def multiclass_dice(labels_pred: torch.Tensor, labels_true: torch.Tensor, num_classes: int) -> np.ndarray:
+    """Dice par image et par classe de premier plan (tableau N x (C-1)).
+
+    NaN quand la classe est absente de la prédiction ET de la référence : une image sans CSP
+    bien prédite sans CSP ne gonfle pas le score (moyenne avec np.nanmean).
+    """
+    out = np.full((labels_true.shape[0], num_classes - 1), np.nan)
+    for c in range(1, num_classes):
+        pred, true = (labels_pred == c).float(), (labels_true == c).float()
+        dims = tuple(range(1, pred.ndim))
+        inter, total = (pred * true).sum(dims), pred.sum(dims) + true.sum(dims)
+        dice = (2 * inter / total.clamp(min=1e-6)).cpu().numpy()
+        out[:, c - 1] = np.where(total.cpu().numpy() > 0, dice, np.nan)
+    return out
+
+
 def classification_summary(y_true: np.ndarray, y_pred: np.ndarray, class_names: list[str]) -> dict:
     from sklearn.metrics import (accuracy_score, balanced_accuracy_score, classification_report,
                                  confusion_matrix, f1_score)

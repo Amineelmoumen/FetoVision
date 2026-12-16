@@ -21,6 +21,17 @@ Les responsables et les dates seront attribués pendant le cadrage.
 - Cahier des charges v2.1 (Markdown + PDF) : entraînement sur GPU gratuit, chaîne de
   prétraitement et effectifs des découpages, gestion des secrets (ENF-13), nouveaux risques.
 
+## Fait (2 décembre 2026)
+
+- Jeux préparés par R1 sur le Drive branchés au dépôt : HC18 V2 (masques pleins, 12 quasi-doublons
+  exclus), masques des structures cérébrales (cerveau, CSP, ventricules), ACOUSLIC-AI en 2D
+  (300 cas, abdomen optimal et sous-optimal, contrôles des masques).
+- Découpages de référence de l'équipe versionnés et lus par l'entraînement : HC18 (697 / 143 / 147
+  images) et ACOUSLIC-AI (210 / 46 / 44 cas groupés par patiente). Les résultats du 9 octobre
+  (ancien découpage HC18) sont à refaire.
+- Entraînements prêts pour les structures cérébrales et l'abdomen (M3), export ONNX et notebook
+  Kaggle/Colab correspondants.
+
 | Priorité | Travail | Critère de fin |
 | --- | --- | --- |
 | P0 | Faire valider le cahier des charges v2.1 (J1) | Version 2.1 approuvée par l'encadrant ; rôles R1 à R5 attribués |
@@ -29,7 +40,7 @@ Les responsables et les dates seront attribués pendant le cadrage.
 | P0 | Compléter l'audit des données (R1, ENF-06) | Licences « à vérifier » tranchées ; aucun doublon d'image entre train/validation/test (contrôle des images identiques) |
 | P1 | Établir la baseline M1 (EF-03, EF-04) | Classification from scratch, F1 macro et matrice de confusion ; test externe africain et rejet des images douteuses évalués |
 | P1 | Établir la baseline M2 (EF-05) | Segmentation from scratch ; Dice, distance de Hausdorff et erreurs PC/BIP en mm mesurés |
-| P1 | Développer la biométrie abdominale M3 (EF-06) | Choix d'image, segmentation et erreur PA en mm évalués |
+| P1 | Développer la biométrie abdominale M3 (EF-06) | Entraînement sur ACOUSLIC-AI 2D lancé ; choix d'image, segmentation et erreur PA en mm évalués sur le test |
 | P1 | Compléter M4 (EF-07, EF-08) | Vérifier les calculs et ajouter les références INTERGROWTH-21st prévues ; la base actuelle utilise les percentiles Hadlock |
 | P1 | Compléter la validation et l'audit M7 (OS5, ENF-04) | Validation/correction/rejet, rôles et journal horodaté testés ; version du modèle conservée |
 | P1 | Compléter le prétraitement et le flux DICOM (EF-01, EF-02, ENF-09) | Anonymisation, calibration et échange Orthanc démontrés |

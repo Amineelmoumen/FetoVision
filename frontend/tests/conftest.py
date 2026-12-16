@@ -59,3 +59,35 @@ def ui(api_http, tmp_path, monkeypatch):
         return at
 
     return start
+
+
+def export_multiclass(onnx_dir: Path, name: str, task: str, classes: list[str], favored: int,
+                      h: int = 64, w: int = 96) -> None:
+    """Petit U-Net ONNX dont la sortie favorise une classe partout : résultat d'analyse déterministe."""
+    import json
+
+    torch = pytest.importorskip("torch")
+    from fetovision_ai.export_onnx import _torch_to_onnx
+    from fetovision_ai.models import build_segmenter
+
+    model = build_segmenter("unet", in_channels=1, out_channels=len(classes), base_channels=8, depth=3, dropout=0.0)
+    with torch.no_grad():
+        model.head.weight.zero_()
+        model.head.bias.fill_(-5.0)
+        model.head.bias[favored] = 5.0
+    onnx_dir.mkdir(parents=True, exist_ok=True)
+    _torch_to_onnx(model.eval(), torch.randn(2, 1, h, w), onnx_dir / f"{name}.onnx", 17)
+    meta = {"task": task, "model_name": "unet", "classes": classes, "activation": "softmax", "input_height": h,
+            "input_width": w, "exported_at": "2026-12-02T23:00:00", "metrics": {"val_dice": 0.91},
+            "trained_from_scratch": True}
+    (onnx_dir / f"{name}.json").write_text(json.dumps(meta), encoding="utf-8")
+
+
+@pytest.fixture()
+def abdomen_and_structures_models(tmp_path):
+    """Modèles de l'abdomen (coupe optimale) et des structures (cerveau seul) dans le dossier de l'API."""
+    onnx_dir = tmp_path / "onnx"
+    export_multiclass(onnx_dir, "abdomen_unet", "acouslic", ["fond", "abdomen_optimal", "abdomen_sous_optimal"], 1)
+    export_multiclass(onnx_dir, "structures_unet", "hc18_structures", ["fond", "cerveau", "csp", "ventricules"], 1)
+    registry.reload_models()
+    return onnx_dir

@@ -7,19 +7,20 @@ sample/africa/patient004_DZA_plane0.png,africa,image,Zenodo_dataset.tar.xz:Zenod
 sample/africa/patient004_DZA_plane1.png,africa,image,Zenodo_dataset.tar.xz:Zenodo_dataset/Algeria/patient004_DZA_plane1.png,CC BY 4.0,aeb8de6dd65b610be056a6f7137ebcc7,93076,Fetal brain,,,4,external
 sample/africa/patient004_DZA_plane2.png,africa,image,Zenodo_dataset.tar.xz:Zenodo_dataset/Algeria/patient004_DZA_plane2.png,CC BY 4.0,c6187c346f7d1cb1d3dd24a016d03c48,95684,Fetal femur,,,4,external
 sample/africa/patient023_MWI_plane3.png,africa,image,Zenodo_dataset.tar.xz:Zenodo_dataset/Malawi/patient023_MWI_plane3.png,CC BY 4.0,c22c418f06002e2705aac178669ced62,80869,Fetal thorax,,,23,external
-sample/hc18/008_HC.png,hc18,image,training_set.zip:training_set/008_HC.png,CC BY 4.0,335d1e56d278fc3d7c635a225ff83c44,121649,Fetal brain,0.0776550862,62.10,008,test
-sample/hc18/008_HC_Annotation.png,hc18,annotation,training_set.zip:training_set/008_HC_Annotation.png,CC BY 4.0,bda7efd3a091ffcad50bba71bf79266a,2244,Fetal brain,0.0776550862,62.10,008,test
-sample/hc18/239_HC.png,hc18,image,training_set.zip:training_set/239_HC.png,CC BY 4.0,53ecbcd77ff745ec1ff3591e7fdc7942,144124,Fetal brain,0.106408152,168.93,239,test
-sample/hc18/239_HC_Annotation.png,hc18,annotation,training_set.zip:training_set/239_HC_Annotation.png,CC BY 4.0,25da281a0c27e96ce5c37af16d35b5e3,3933,Fetal brain,0.106408152,168.93,239,test
-sample/hc18/437_HC.png,hc18,image,training_set.zip:training_set/437_HC.png,CC BY 4.0,2e6100392a86ab696beab922fe5c4140,137912,Fetal brain,0.11311189,181.23,437,test
-sample/hc18/437_HC_Annotation.png,hc18,annotation,training_set.zip:training_set/437_HC_Annotation.png,CC BY 4.0,831fec5fa89984b3fb82023e8e3f9ed5,3657,Fetal brain,0.11311189,181.23,437,test
-sample/hc18/801_HC.png,hc18,image,training_set.zip:training_set/801_HC.png,CC BY 4.0,63cc0dcf245c2c7b79ae3c44baf8eda7,75597,Fetal brain,0.296851326,329.26,801,test
-sample/hc18/801_HC_Annotation.png,hc18,annotation,training_set.zip:training_set/801_HC_Annotation.png,CC BY 4.0,bd519842d5926832e54bf074773f5c7e,2898,Fetal brain,0.296851326,329.26,801,test
+sample/hc18/007_HC.png,hc18,image,training_set.zip:training_set/007_HC.png,CC BY 4.0,4be52b43827d03dffe6d7723266dadd8,92873,Fetal brain,0.109361851,62.80,007,test
+sample/hc18/007_HC_Annotation.png,hc18,annotation,training_set.zip:training_set/007_HC_Annotation.png,CC BY 4.0,1e5fd68f298973d99a4822373e84b9e1,1772,Fetal brain,0.109361851,62.80,007,test
+sample/hc18/507_2HC.png,hc18,image,training_set.zip:training_set/507_2HC.png,CC BY 4.0,ed115720e7d1905a002c4820a57a7daf,136696,Fetal brain,0.130545113,166.73,507,test
+sample/hc18/507_2HC_Annotation.png,hc18,annotation,training_set.zip:training_set/507_2HC_Annotation.png,CC BY 4.0,5534dde503fcdcd5f17f024afdfc1baf,3300,Fetal brain,0.130545113,166.73,507,test
+sample/hc18/523_HC.png,hc18,image,training_set.zip:training_set/523_HC.png,CC BY 4.0,93483eb475480ba654bc1d3a170219b5,155263,Fetal brain,0.172240416,178.60,523,test
+sample/hc18/523_HC_Annotation.png,hc18,annotation,training_set.zip:training_set/523_HC_Annotation.png,CC BY 4.0,ef8b55325e6ee42f75fc6cb6eb048ed5,2700,Fetal brain,0.172240416,178.60,523,test
+sample/hc18/796_HC.png,hc18,image,training_set.zip:training_set/796_HC.png,CC BY 4.0,5d9f514c02950d77ff2e54ebb7f8bc0e,142803,Fetal brain,0.257187165,335.00,796,test
+sample/hc18/796_HC_Annotation.png,hc18,annotation,training_set.zip:training_set/796_HC_Annotation.png,CC BY 4.0,6939fdf9ec25230cd84c27d87db5ea6d,3334,Fetal brain,0.257187165,335.00,796,test
 sample/planes/Patient00416_Plane4_1_of_1.png,planes,image,FETAL_PLANES_ZENODO.zip:Images/Patient00416_Plane4_1_of_1.png,CC BY 4.0,206e45c15d4f00d7a78c862a96d8ca8a,200713,Maternal cervix,,,416,test
 sample/planes/Patient01423_Plane6_1_of_2.png,planes,image,FETAL_PLANES_ZENODO.zip:Images/Patient01423_Plane6_1_of_2.png,CC BY 4.0,e5f9782507d5dfc0c7fc53588ce7a78d,112954,Fetal thorax,,,1423,test
 sample/planes/Patient01487_Plane5_1_of_1.png,planes,image,FETAL_PLANES_ZENODO.zip:Images/Patient01487_Plane5_1_of_1.png,CC BY 4.0,d202837a3dace3fec5a2cc79934220d2,238010,Fetal femur,,,1487,test
 sample/planes/Patient01535_Plane2_2_of_3.png,planes,image,FETAL_PLANES_ZENODO.zip:Images/Patient01535_Plane2_2_of_3.png,CC BY 4.0,800ced25765fc3045953f777a26240a5,258348,Fetal abdomen,,,1535,test
 sample/planes/Patient01630_Plane1_1_of_3.png,planes,image,FETAL_PLANES_ZENODO.zip:Images/Patient01630_Plane1_1_of_3.png,CC BY 4.0,51063cc3b244fe2439f66b76d611fa47,87134,Other,,,1630,test
 sample/planes/Patient01679_Plane3_3_of_9.png,planes,image,FETAL_PLANES_ZENODO.zip:Images/Patient01679_Plane3_3_of_9.png,CC BY 4.0,bb9fbd076c68514c696c47533262dd82,231692,Fetal brain,,,1679,test
-splits/hc18.csv,hc18,split,"grouped_split, ai/configs/hc18_segmentation.yaml",CC BY 4.0,6138098c23b3de39f590fa59f9dfb4b8,20746,,,,,
+splits/acouslic.csv,acouslic,split,"référence de l'équipe, data/splits/acouslic.csv",CC BY-NC-SA 4.0,a33f049249487caa31dda509f43c342f,13860,,,,,
+splits/hc18.csv,hc18,split,"référence de l'équipe, data/splits/hc18.csv",CC BY 4.0,ff43851a48e8078a922a7fda470abe15,20774,,,,,
 splits/planes.csv,planes,split,"patient_split, ai/configs/planes_classifier.yaml",CC BY 4.0,c34dc56c94ac582c503da6fba1874bc2,461890,,,,,

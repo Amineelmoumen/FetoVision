@@ -1,0 +1,43 @@
+# Segmentation des structures cérébrales sur HC18 (M2 et M5), from scratch :
+# 0 fond, 1 cerveau, 2 cavum du septum pellucidum (CSP), 3 ventricules latéraux.
+# Masques : jeu préparé « hc18_structures » (python scripts/download_data.py --prepares).
+experiment: hc18-structures
+task: hc18_structures
+seed: 42
+device: auto
+
+data:
+  source: hc18                  # hc18 | synthetic (test rapide sans données)
+  root: data/raw/hc18_v2        # images (archive Zenodo : data/raw/hc18)
+  structures_root: data/raw/hc18_structures
+  split_file: data/splits/hc18.csv   # même découpage que la tête : un examen dans une seule partie
+  height: 256
+  width: 384
+  num_workers: auto
+  synthetic_size: 120
+
+model:
+  name: unet                    # unet (maison) | monai_unet | attention_unet
+  base_channels: 32
+  depth: 4
+  dropout: 0.1
+
+train:
+  epochs: 120
+  batch_size: 16
+  lr: 0.001
+  weight_decay: 0.0001
+  ce_weight: 0.5                # perte = 0,5 entropie croisée + 0,5 Dice des structures
+  class_weights: null           # ex. [0.5, 1.0, 2.0, 1.5] si le CSP reste mal appris
+  warmup_epochs: 3
+  amp: true
+  grad_clip: 5.0
+  patience: 25
+  clinical_eval_every: 5
+
+output_dir: models/hc18_structures
+
+mlflow:
+  enabled: true
+  tracking_uri: mlruns/mlflow.db
+  artifacts_dir: mlruns/artifacts

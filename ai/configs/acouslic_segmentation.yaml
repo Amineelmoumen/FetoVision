@@ -1,0 +1,45 @@
+# Abdomen fœtal sur ACOUSLIC-AI en images 2D (M3), from scratch :
+# 0 fond, 1 abdomen en coupe optimale, 2 abdomen en coupe sous-optimale.
+# Le même réseau contoure l'abdomen (PA par ajustement d'ellipse) et désigne l'image d'un
+# balayage où le mesurer (la plus « optimale »). Données : jeu préparé « acouslic_2d »
+# (python scripts/download_data.py acouslic_2d, 1,8 Go).
+experiment: acouslic-segmentation
+task: acouslic
+seed: 42
+device: auto
+
+data:
+  source: acouslic              # acouslic | synthetic (test rapide sans données)
+  root: data/raw/acouslic_2d
+  split_file: data/splits/acouslic.csv   # découpage de référence : cas groupés par patiente
+  include_negatives: true       # images sans abdomen : apprendre à ne rien contourer
+  height: 288                   # images 744 x 562 -> 384 x 288 (multiples de 16, même rapport)
+  width: 384
+  num_workers: auto
+  synthetic_size: 120
+
+model:
+  name: unet                    # unet (maison) | monai_unet | attention_unet
+  base_channels: 32
+  depth: 4
+  dropout: 0.1
+
+train:
+  epochs: 80
+  batch_size: 16
+  lr: 0.001
+  weight_decay: 0.0001
+  ce_weight: 0.5
+  class_weights: null           # ex. [0.5, 2.0, 1.0] pour mieux repérer les coupes optimales
+  warmup_epochs: 3
+  amp: true
+  grad_clip: 5.0
+  patience: 15
+  clinical_eval_every: 5        # PA en mm et choix de l'image par cas, toutes les N époques
+
+output_dir: models/acouslic
+
+mlflow:
+  enabled: true
+  tracking_uri: mlruns/mlflow.db
+  artifacts_dir: mlruns/artifacts

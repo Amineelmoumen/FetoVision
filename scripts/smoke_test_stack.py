@@ -3,8 +3,10 @@
     docker compose up -d --build --wait
     python scripts/smoke_test_stack.py
 
-Crée une patiente, un examen, lit la courbe de croissance et le compte rendu PDF, tente une
-analyse d'image, puis supprime la patiente. Vérifie aussi que l'interface Streamlit répond.
+Crée une patiente, la modifie, enregistre un examen proposé par l'IA puis le valide, lit la
+courbe de croissance, la frise, la file de travail, le tableau de bord et le compte rendu PDF,
+tente une analyse d'image, puis supprime la patiente. Vérifie aussi que l'interface Streamlit
+répond et que ses polices sont servies.
 Bibliothèque standard uniquement : utilisable sans environnement Python du projet.
 """
 from __future__ import annotations
@@ -75,11 +77,23 @@ def main() -> int:
                                                        .isoformat()}, 201))
     pid = patient["id"]
     step(f"patiente {code} créée")
+    renamed = json.loads(api("PUT", f"/api/patients/{pid}", {"code": code + "-B", "lmp_date": patient["lmp_date"]}))
+    assert renamed["code"] == code + "-B" and renamed["trimester"] == 3, renamed
+    step("dossier modifié (PUT)")
     exam = json.loads(api("POST", f"/api/patients/{pid}/exams", {"exam_date": exam_day.isoformat(), "measurements": [
-        {"kind": "hc", "value_mm": 295}, {"kind": "ac", "value_mm": 280}, {"kind": "fl", "value_mm": 62}]}, 201))
+        {"kind": "hc", "value_mm": 295, "source": "ia"}, {"kind": "ac", "value_mm": 280, "source": "ia"},
+        {"kind": "fl", "value_mm": 62}]}, 201))
     assert exam["assessment"]["ga_reference_label"] == "32 SA + 0 j", exam["assessment"]
-    assert exam["assessment"]["efw_g"], exam["assessment"]
+    assert exam["assessment"]["efw_g"] and exam["pending_reviews"] == 2, exam
     step(f"examen enregistré : EPF {exam['assessment']['efw_g']:.0f} g, {exam['assessment']['growth']['label']}")
+    pending = json.loads(api("GET", "/api/worklist"))["pending"]
+    assert {p["exam_id"] for p in pending} >= {exam["id"]}, pending
+    validated = json.loads(api("POST", f"/api/patients/{pid}/exams/{exam['id']}/validate"))
+    assert validated["pending_reviews"] == 0, validated
+    step("mesures de l'IA validées par le médecin")
+    timeline = json.loads(api("GET", f"/api/patients/{pid}/timeline"))
+    assert [w["key"] for w in timeline["windows"]] == ["T1", "T2", "T3"], timeline
+    step("frise de la grossesse")
     growth = json.loads(api("GET", f"/api/patients/{pid}/growth"))
     assert len(growth["points"]) == 1 and growth["reference"], growth
     step("courbe de croissance")
@@ -93,6 +107,9 @@ def main() -> int:
     assert status == expected, f"analyse : HTTP {status} au lieu de {expected} : {data[:200]!r}"
     step("analyse d'image : " + ("aucun modèle, message explicite (503)" if status == 503 else "résultat reçu"))
 
+    stats = json.loads(api("GET", "/api/stats?days=7"))
+    assert stats["totals"]["requests"] > 0 and stats["review"]["validated"] >= 2, stats["totals"]
+    step(f"tableau de bord : {stats['totals']['requests']} requêtes, p95 {stats['latency']['p95_ms']} ms")
     api("DELETE", f"/api/patients/{pid}", expected=204)
     api("GET", f"/api/patients/{pid}", expected=404)
     step("patiente supprimée")
@@ -106,7 +123,9 @@ def main() -> int:
         raise AssertionError(f"interface Streamlit injoignable ({UI}/_stcore/health : HTTP {status})")
     status, page = request("GET", UI + "/")
     assert status == 200 and b"<html" in page.lower(), status
-    step(f"interface Streamlit en ligne ({UI})")
+    status, font = request("GET", UI + "/app/static/fonts/AtkinsonHyperlegibleNext-Variable.woff2")
+    assert status == 200 and font[:4] == b"wOF2", f"police non servie : HTTP {status}"
+    step(f"interface Streamlit en ligne ({UI}), polices servies")
     print("Parcours de démonstration réussi.")
     return 0
 

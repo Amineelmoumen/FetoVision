@@ -100,6 +100,39 @@ def overlay_mask(img: np.ndarray, mask: np.ndarray, ellipse: dict | None = None,
     return base
 
 
+# Couleurs des superpositions (RVB) : reprises telles quelles dans la légende de l'interface
+OVERLAY_COLORS = {
+    "tete": (255, 200, 60),          # contour de la tête : teinte orangée
+    "abdomen": (60, 170, 255),       # abdomen : bleu
+    "ellipse": (120, 255, 0),        # ellipse ajustée (mesure) : vert
+    "cerveau": (0, 200, 190),        # structures cérébrales
+    "csp": (230, 60, 180),
+    "ventricules": (255, 210, 0),
+}
+
+
+def bgr(rgb: tuple[int, int, int]) -> tuple[int, int, int]:
+    return rgb[2], rgb[1], rgb[0]
+
+
+def hex_color(rgb: tuple[int, int, int]) -> str:
+    return "#{:02x}{:02x}{:02x}".format(*rgb)
+
+
+def overlay_labels(img: np.ndarray, labels: np.ndarray, colors: dict[int, tuple[int, int, int]],
+                   alpha: float = 0.45) -> np.ndarray:
+    """Teinte chaque classe de la carte d'étiquettes (couleurs RVB par classe). Renvoie du BGR."""
+    base = cv2.cvtColor(to_uint8(img), cv2.COLOR_GRAY2BGR) if img.ndim == 2 else img.copy()
+    for label, rgb in colors.items():
+        m = np.asarray(labels) == label
+        if m.any():
+            tint = np.array(bgr(rgb), dtype=np.float32)
+            base[m] = (base[m] * (1 - alpha) + tint * alpha).astype(np.uint8)
+            contours, _ = cv2.findContours(m.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+            cv2.drawContours(base, contours, -1, bgr(rgb), 1, cv2.LINE_AA)
+    return base
+
+
 def encode_png(img: np.ndarray) -> bytes:
     ok, buf = cv2.imencode(".png", img)
     if not ok:

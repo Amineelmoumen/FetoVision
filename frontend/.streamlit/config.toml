@@ -1,18 +1,98 @@
 # Interface FetoVision : lu par « streamlit run » lancé depuis le dossier frontend/.
+#
+# Deux thèmes, choisis dans la barre latérale (ou le menu ⋮) et mémorisés par le navigateur :
+# - sombre « salle d'échographie », par défaut (fetovision_ui/theme.py l'applique à la première visite) ;
+# - clair « papier clinique ».
+# Couleurs des graphiques vérifiées (daltonisme, contraste) pour chacun des deux fonds.
 
 [theme]
-base = "light"
-primaryColor = "#0f6e6a"            # sarcelle : références et actions
-backgroundColor = "#f5f7f6"         # papier clinique
+font = "Atkinson Hyperlegible Next, system-ui, sans-serif"
+headingFont = "Atkinson Hyperlegible Next, system-ui, sans-serif"
+codeFont = "Atkinson Hyperlegible Mono, ui-monospace, monospace"
+baseFontSize = 15
+headingFontWeights = [700, 700, 650, 600, 600, 600]
+headingFontSizes = ["2.1rem", "1.4rem", "1.15rem", "1rem", "0.95rem", "0.9rem"]
+metricValueFontWeight = 650
+baseRadius = "0.55rem"
+buttonRadius = "0.55rem"
+showWidgetBorder = true
+showSidebarBorder = true
+
+# Atkinson Hyperlegible (Braille Institute, licence OFL) : chiffres et lettres faciles à distinguer,
+# ce qui compte quand on lit des mesures. Fichiers servis par Streamlit depuis static/fonts/.
+[[theme.fontFaces]]
+family = "Atkinson Hyperlegible Next"
+url = "app/static/fonts/AtkinsonHyperlegibleNext-Variable.woff2"
+weight = "200 800"
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Atkinson Hyperlegible Next"
+url = "app/static/fonts/AtkinsonHyperlegibleNext-Italic-Variable.woff2"
+weight = "200 800"
+style = "italic"
+
+[[theme.fontFaces]]
+family = "Atkinson Hyperlegible Mono"
+url = "app/static/fonts/AtkinsonHyperlegibleMono-Variable.woff2"
+weight = "200 800"
+style = "normal"
+
+# --- Sombre : la salle d'échographie (fond bleu nuit, sonde cyan, Doppler corail) -------------
+[theme.dark]
+primaryColor = "#3fd3d0"
+backgroundColor = "#0b1418"
+secondaryBackgroundColor = "#111e23"
+textColor = "#e3eef0"
+linkColor = "#3fd3d0"
+borderColor = "#1f343b"
+dataframeBorderColor = "#1f343b"
+dataframeHeaderBackgroundColor = "#13242a"
+codeBackgroundColor = "#0e1b20"
+greenColor = "#4cc38a"
+orangeColor = "#f2b84b"
+redColor = "#ff6b6b"
+blueColor = "#8fb3ff"
+violetColor = "#a99cf2"
+grayColor = "#8fa9ae"
+chartCategoricalColors = ["#1fb0a8", "#f0705c", "#4a95ee", "#e2639d", "#9887ef", "#c38d14"]
+
+[theme.dark.sidebar]
+backgroundColor = "#081014"
+secondaryBackgroundColor = "#0f1b20"
+borderColor = "#1a2c32"
+
+# --- Clair : le papier clinique (fond papier, sarcelle, corail) ---------------------------------
+[theme.light]
+primaryColor = "#0b7a75"
+backgroundColor = "#f6f8f7"
 secondaryBackgroundColor = "#ffffff"
-textColor = "#1b2a2f"               # encre ardoise
+textColor = "#12262b"
+linkColor = "#0b7a75"
+borderColor = "#d6e0dd"
+dataframeBorderColor = "#d6e0dd"
+dataframeHeaderBackgroundColor = "#eef3f1"
+codeBackgroundColor = "#eef3f1"
+greenColor = "#18794e"
+orangeColor = "#9a6100"
+redColor = "#c5302c"
+blueColor = "#3b5bcc"
+violetColor = "#6a4ce2"
+grayColor = "#5b7176"
+chartCategoricalColors = ["#008f88", "#e0533f", "#257de0", "#d9488b", "#6a4ce2", "#b98000"]
+
+[theme.light.sidebar]
+backgroundColor = "#edf2f0"
+secondaryBackgroundColor = "#ffffff"
+borderColor = "#d6e0dd"
 
 [server]
 headless = true
 maxUploadSize = 25                  # Mo, comme MAX_UPLOAD_MB côté API
+enableStaticServing = true          # polices de static/fonts
 
 [browser]
 gatherUsageStats = false            # aucune statistique d'usage envoyée
 
 [client]
-toolbarMode = "minimal"
+toolbarMode = "viewer"              # menu ⋮ : thème (système, clair, sombre) et impression
