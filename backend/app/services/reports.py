@@ -15,6 +15,16 @@ LABELS = {"hc": "Périmètre céphalique (PC)", "bpd": "Diamètre bipariétal (B
           "ofd": "Diamètre fronto-occipital (DFO)", "ac": "Périmètre abdominal (PA)",
           "fl": "Longueur fémorale (LF)"}
 TEAL = colors.HexColor("#0f766e")
+STATUS = {"a_valider": "IA, à valider", "validee": "Validée", "corrigee": "Corrigée", "rejetee": "Rejetée"}
+
+
+def _status(m) -> str:
+    """Source et décision du médecin : « IA, validée », « Corrigée (IA : 182,0 mm) », « Manuelle »."""
+    if m.source != "ia":
+        return "Manuelle"
+    if m.status == "corrigee" and m.ai_value_mm is not None:
+        return f"Corrigée (IA : {m.ai_value_mm:.1f} mm)".replace(".", ",")
+    return "IA, validée" if m.status == "validee" else STATUS.get(m.status, m.status)
 
 
 def _table(rows: list[list[str]], widths: list[float]) -> Table:
@@ -52,13 +62,21 @@ def exam_report_pdf(patient, exam, assessment: dict) -> bytes:
         Spacer(1, 8),
         Paragraph("Mesures", h2),
     ]
-    rows = [["Mesure", "Valeur", "Source"]]
-    for m in sorted(exam.measurements, key=lambda m: list(LABELS).index(m.kind)):
-        rows.append([LABELS.get(m.kind, m.kind), f"{m.value_mm:.1f} mm",
-                     "IA" if m.source == "ia" else "Manuelle"])
+    rows = [["Mesure", "Valeur", "Source et validation"]]
+    kept = [m for m in exam.measurements if m.status != "rejetee"]
+    for m in sorted(kept, key=lambda m: list(LABELS).index(m.kind)):
+        rows.append([LABELS.get(m.kind, m.kind), f"{m.value_mm:.1f} mm".replace(".", ","), _status(m)])
     if len(rows) == 1:
         rows.append(["Aucune mesure", "—", "—"])
-    story.append(_table(rows, [8.5 * cm, 4 * cm, 4.5 * cm]))
+    story.append(_table(rows, [7.5 * cm, 3.5 * cm, 6 * cm]))
+    rejected = len(exam.measurements) - len(kept)
+    pending = sum(m.status == "a_valider" for m in kept)
+    if rejected:
+        story.append(Paragraph(f"{rejected} mesure(s) proposée(s) par l'IA rejetée(s) par le médecin : exclue(s) "
+                               "du calcul.", small))
+    if pending:
+        story.append(Paragraph(f"<b>Synthèse provisoire</b> : {pending} mesure(s) de l'IA restent à valider.",
+                               styles["Normal"]))
 
     def fmt(value, pattern):
         return pattern.format(value) if value is not None else "—"
