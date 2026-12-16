@@ -8,6 +8,7 @@ from .api import ApiClient, ApiError, new_http_client
 
 HTTP_KEY = "fetovision_http"    # client HTTP de la session (les tests y placent le TestClient de FastAPI)
 TOKEN_KEY = "fetovision_token"  # jeton JWT quand l'authentification est activée
+USER_KEY = "fetovision_user"    # compte connecté (GET /api/auth/me), rôle compris
 FLASH_KEY = "fetovision_flash"
 
 
@@ -24,14 +25,36 @@ def client() -> ApiClient:
 
 def login(token: str) -> None:
     st.session_state[TOKEN_KEY] = token
+    st.session_state.pop(USER_KEY, None)
 
 
 def logout() -> None:
+    """Déconnexion : le jeton et le compte quittent la session (l'API ne garde aucun état)."""
     st.session_state.pop(TOKEN_KEY, None)
+    st.session_state.pop(USER_KEY, None)
 
 
 def logged_in() -> bool:
     return bool(st.session_state.get(TOKEN_KEY))
+
+
+def current_user(api: ApiClient) -> dict | None:
+    """Compte connecté (mis en cache dans la session) ; None si le jeton n'est plus valable."""
+    if USER_KEY not in st.session_state:
+        try:
+            st.session_state[USER_KEY] = api.me()
+        except ApiError as exc:
+            if exc.status == 401:
+                logout()
+                flash("Session expirée : reconnectez-vous.", kind="warning")
+                return None
+            raise
+    return st.session_state[USER_KEY]
+
+
+def is_admin() -> bool:
+    """L'interface masque ce qui est réservé aux administrateurs ; l'API le refuse de toute façon (403)."""
+    return (st.session_state.get(USER_KEY) or {}).get("role") == "admin"
 
 
 def flash(message: str, kind: str = "success") -> None:

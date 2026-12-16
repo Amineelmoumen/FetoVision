@@ -172,18 +172,52 @@ données entre images d'une même grossesse) et versionnés dans `data/splits/`.
 | Les deux | `start_all.bat` | http://localhost:8501 |
 | Tout en Docker (PostgreSQL + API + interface) | `docker compose up --build` | http://localhost:8501 |
 
+| Avec l'automatisation n8n | `docker compose --profile automation up --build` | http://localhost:5678 |
+
 L'interface ne fait aucun calcul clinique : tout passe par l'API (`FETOVISION_API_URL`, défaut
-http://127.0.0.1:8000). Ses écrans :
+http://127.0.0.1:8000). Deux thèmes : **sombre** « salle d'échographie » (par défaut) et **clair**
+« papier clinique », au choix dans la barre latérale et mémorisés par le navigateur. Police
+Atkinson Hyperlegible (chiffres faciles à distinguer), servie par l'interface elle-même.
 
 | Écran | Ce qu'on y fait |
 |---|---|
-| Accueil | Chiffres du jour, actions directes (nouvelle patiente, analyse, dossier), modèles prêts, parcours d'un examen |
-| Patientes | Liste, recherche et création d'un dossier (code pseudonyme uniquement) |
-| Dossier patiente | Terme, courbe de croissance (percentiles de Hadlock), examens, compte rendu PDF |
-| Analyser une échographie | Image téléversée (PNG, JPG, DICOM) ou de démonstration ; mesure **automatique** (selon le plan reconnu), de la **tête** (PC, BIP, DFO, structures cérébrales) ou de l'**abdomen** (PA, qualité de la coupe) ; calques contour / structures avec légende ; ajout des mesures au suivi |
+| Poste de travail | Ce qui attend une décision : mesures de l'IA à valider (« Tout valider »), alertes de croissance, échographies T1/T2/T3 à programmer ; raccourcis |
+| Patientes | Liste avec terme, trimestre, dernier EPF, croissance, mesures à valider ; recherche (côté API) et filtres ; création d'un dossier (code pseudonyme uniquement) |
+| Dossier patiente | Frise de la grossesse (trimestres, échographies recommandées, examens), courbe de croissance Plotly (percentiles de Hadlock), examens en lectures d'étrier : **valider, corriger ou rejeter** chaque mesure de l'IA ; modification du dossier et des examens, compte rendu PDF |
+| Analyser une échographie | L'écran de l'échographe : image et calques (contour, structures), plan reconnu et sa confiance, temps de calcul par étape, mesures (PC, BIP, DFO, PA) ; ajout au suivi, mesures « à valider » |
+| Tableau de bord | Requêtes et erreurs par jour, temps de réponse par route (p50, p95), plans reconnus, décisions des médecins sur l'IA (taux d'acceptation, écart des corrections), durée d'une analyse par étape, scores des modèles |
 | Modèles et données | Modèles chargés (module, architecture, date d'export, score de validation), jeux de données et découpages par patiente |
+| Automatisations (admin) | État du webhook n8n, schéma des deux workflows, test d'envoi, derniers événements |
+| Comptes et audit (admin) | Rôles et activation des comptes, journal d'audit de chaque action |
 
-Authentification des médecins : `AUTH_ENABLED=true` dans `.env`.
+### Comptes et rôles
+
+`AUTH_ENABLED=false` (défaut, poste de développement) : pas de connexion, le poste local a tous
+les droits. Avec `AUTH_ENABLED=true` : connexion par e-mail et mot de passe (jeton JWT), deux rôles.
+
+| Rôle | Peut |
+|---|---|
+| `medecin` | consulter, créer et modifier dossiers et examens, valider, corriger ou rejeter les mesures de l'IA |
+| `admin` | tout, plus : suppressions, rechargement des modèles, comptes et journal d'audit, test de l'automatisation |
+
+Une inscription crée toujours un compte `medecin`. Le premier administrateur se crée en ligne de
+commande (mot de passe demandé sans écho), les suivants depuis l'écran « Comptes et audit » :
+
+```bash
+python scripts/create_admin.py --email admin@cabinet.ma --name "Dr Admin"
+python scripts/create_admin.py --email dr@cabinet.ma --promote   # compte existant -> admin
+```
+
+### Notions du cours appliquées
+
+| Séance du cours | Dans FetoVision |
+|---|---|
+| 1. Architecture, observabilité | Interface, API, base, IA et automatisation séparées ; temps de chaque requête (en-tête `X-Process-Time-Ms`), journal par route, `GET /api/stats` et écran Tableau de bord |
+| 2-3. FastAPI | Routes par domaine (`APIRouter`), schémas Pydantic d'entrée et de sortie (`response_model`), codes 201/204/401/403/404/409/422/503, dépendances (`Depends` : session, compte, rôle, pagination), modèles chargés au démarrage, documentation `/docs` |
+| 4. Base de données | SQLAlchemy 2, CRUD complet (POST, GET, PUT, PATCH, DELETE), 409 sur doublon, `rollback`, mise à niveau des bases existantes au démarrage |
+| 5. Streamlit | Navigation par sections, thèmes, formulaires et fenêtres (`st.dialog`), tableaux interactifs, graphiques Plotly, appels de l'API avec délai et gestion d'erreur |
+| 6. Authentification | Argon2, JWT (`sub`, `role`, `iat`, `exp`), 401 contre 403, rôles vérifiés par l'API à chaque requête, jeton gardé dans la session Streamlit, déconnexion |
+| TP4. n8n | Webhook protégé, IF, e-mail, Google Sheets, planification, HTTP Request et Code : [automation/n8n/](automation/n8n/README.md) |
 
 ## Organisation du dépôt
 
@@ -195,7 +229,8 @@ FetoVision/
 │   ├── src/fetovision_ai/  données, découpages, modèles (from scratch), entraînement, export ONNX
 │   └── tests/
 ├── core/fetovision_core/   biométrie, formules cliniques, inférence ONNX (partagé IA + API)
-├── backend/app/            API FastAPI : patientes, examens, analyse, rapports PDF
+├── backend/app/            API FastAPI : patientes, examens, analyse, rôles, suivi, rapports PDF
+├── automation/n8n/         workflows n8n (alertes de croissance, rapport hebdomadaire)
 ├── frontend/               interface Streamlit (pages, client de l'API, tests)
 ├── data/                   catalogue, métadonnées, découpages, échantillon (voir data/README.md)
 ├── docs/                   cahier des charges, décisions, feuille de route

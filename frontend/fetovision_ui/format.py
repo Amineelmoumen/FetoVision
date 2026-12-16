@@ -1,7 +1,7 @@
 """Formats français pour les dates, mesures et âges gestationnels."""
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 
 DASH = "—"
 NNBSP = " "  # espace fine insécable, séparateur de milliers en français
@@ -55,6 +55,18 @@ def format_date(value: str | date | datetime | None) -> str:
     return f"{day}/{month}/{year}"
 
 
+def format_datetime(value: str | datetime | None, offset_minutes: int | None = None) -> str:
+    """Horodatage de l'API (UTC) à l'heure du navigateur : `offset_minutes` vient de
+    st.context.timezone_offset (-60 pour UTC+1). Sans décalage connu : heure UTC."""
+    if not value:
+        return DASH
+    moment = value if isinstance(value, datetime) else datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    moment = moment.astimezone(timezone(-timedelta(minutes=offset_minutes or 0)))
+    return f"{moment:%d/%m/%Y %H:%M}"
+
+
 def parse_date(value: str | date | None) -> date | None:
     if value is None or isinstance(value, date):
         return value
@@ -63,6 +75,11 @@ def parse_date(value: str | date | None) -> date | None:
 
 def mm(value: float | None) -> str:
     return DASH if value is None else f"{_number(value, 1)} mm"
+
+
+def decimal(value: float | None, digits: int = 1) -> str:
+    """Nombre à la française sans unité (lectures d'étrier) : 284.46 -> '284,5'."""
+    return DASH if value is None else _number(value, digits)
 
 
 def mm2(value: float | None) -> str:
@@ -88,7 +105,23 @@ def grams(value: float | None) -> str:
 
 
 def percentile(value: float | None) -> str:
-    return DASH if value is None else f"p{round(value)}"
+    """9.6 -> 'p10' ; aux extrêmes, '< p1' et '> p99' plutôt qu'un trompeur 'p0'."""
+    if value is None:
+        return DASH
+    if value < 1:
+        return "< p1"
+    if value > 99:
+        return "> p99"
+    return f"p{round(value)}"
+
+
+def model_label(version: str | None) -> str:
+    """Version d'un modèle (date d'export ISO) : 'modèle du 09/10/2026'."""
+    if not version:
+        return "modèle inconnu"
+    if len(version) >= 10 and version[4] == "-" and version[7] == "-":
+        return f"modèle du {format_date(version)}"
+    return f"modèle {version}"
 
 
 def percent(value: float | None) -> str:
@@ -136,8 +169,23 @@ def exam_ga_label(exam: dict) -> str:
     return ga_label(assessment.get("ga_biometry_weeks"))
 
 
-def measurement_value(exam: dict, kind: str) -> str:
+def current_measure(exam: dict, kind: str) -> dict | None:
+    """La mesure prise en compte pour ce type (les mesures rejetées par le médecin sont ignorées)."""
     for m in exam.get("measurements", []):
-        if m["kind"] == kind:
-            return mm(m["value_mm"]) + (" (IA)" if m.get("source") == "ia" else "")
-    return DASH
+        if m["kind"] == kind and m.get("status") != "rejetee":
+            return m
+    return None
+
+
+def measurement_value(exam: dict, kind: str) -> str:
+    m = current_measure(exam, kind)
+    if m is None:
+        return DASH
+    return mm(m["value_mm"]) + (" (IA)" if m.get("source") == "ia" else "")
+
+
+TRIMESTERS = {1: "1er trimestre", 2: "2e trimestre", 3: "3e trimestre"}
+STATUS_LABELS = {"a_valider": "à valider", "validee": "validée", "corrigee": "corrigée", "rejetee": "rejetée"}
+EVENT_LABELS = {"examen.cree": "Nouvel examen", "alerte.croissance": "Alerte de croissance", "test": "Test"}
+DELIVERY_LABELS = {"envoye": "Envoyé", "echec": "Échec", "desactive": "Non envoyé (n8n non configuré)",
+                   "en_attente": "En attente"}

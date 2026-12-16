@@ -1,89 +1,116 @@
-"""Accueil : où en est le cabinet, que faire ensuite, quels modèles d'IA sont prêts."""
+"""Poste de travail : ce qui attend une décision du médecin, puis les raccourcis du quotidien."""
 from __future__ import annotations
+
+from datetime import date
+from itertools import groupby
 
 import streamlit as st
 
-from fetovision_ui import session
+from fetovision_ui import dialogs, session, ui
 from fetovision_ui.api import ApiError
-from fetovision_ui.format import MODELS, count, count_of, format_date
+from fetovision_ui.format import MEASURE_LABELS, count, decimal, format_date, ga_label, grams, model_label, percentile
 
-PATIENTES, DOSSIER, ANALYSE, MODELES = ("views/patientes.py", "views/dossier.py", "views/analyse.py",
-                                        "views/modeles.py")
-RECENT = 5
+PATIENTES, DOSSIER, ANALYSE = "views/patientes.py", "views/dossier.py", "views/analyse.py"
+DAYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
+MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre",
+          "novembre", "décembre"]
 
-st.title("FetoVision")
-st.caption("Suivi de grossesse par échographie : plan reconnu, contours et biométrie proposés par des modèles "
-           "entraînés from scratch, validés par le médecin.")
-session.show_flash()
 api = session.client()
+today = date.today()
+st.title("Poste de travail")
+st.caption(f"{DAYS[today.weekday()].capitalize()} {today.day} {MONTHS[today.month - 1]} {today.year}. "
+           "Les décisions qui vous attendent d'abord, puis les raccourcis.")
+session.show_flash()
 
 try:
+    work = api.worklist(limit=50)
     patients = api.list_patients()
-    loaded = api.models()
 except ApiError as exc:
     session.show_error(exc)
     st.stop()
 
-patients_box, exams_box, models_box = st.columns(3, gap="medium")
-patients_box.metric("Patientes", count(len(patients)), border=True)
-exams_box.metric("Examens enregistrés", count(sum(p["exam_count"] for p in patients)), border=True)
-models_box.metric("Modèles d'IA prêts", f"{len(loaded)} sur {len(MODELS)}", border=True,
-                  help="Modèles ONNX chargés par l'API (models/onnx)")
+pending, alerts, due = work["pending"], work["alerts"], work["due"]
+st.html(ui.strip([
+    ("pending_actions", count(len(pending)), "mesures de l'IA à valider", "wait" if pending else None),
+    ("monitor_heart", count(len(alerts)), "alertes de croissance", "alert" if alerts else None),
+    ("event_upcoming", count(len(due)), "échographies à programmer", "accent" if due else None),
+    ("groups", count(len(patients)), "patientes suivies", None),
+]))
 
-st.subheader("Que voulez-vous faire ?")
-new, analyse, open_file = st.columns(3, gap="medium")
+
+def open_file(patient_id: int, key: str) -> None:
+    if st.button("Ouvrir le dossier", key=key, icon=":material/folder_open:", type="tertiary"):
+        st.switch_page(DOSSIER, query_params={"id": str(patient_id)})
+
+
+queue, side = st.columns([3, 2], gap="large")
+with queue:
+    st.subheader("Mesures de l'IA à valider")
+    if not pending:
+        st.html(ui.empty("Aucune mesure en attente : tout ce que l'IA a proposé a été revu.", "task_alt",
+                         positive=True))
+    for (patient_id, exam_id), items in groupby(pending, key=lambda p: (p["patient_id"], p["exam_id"])):
+        items = list(items)
+        first = items[0]
+        with st.container(border=True, key=f"fv-row-exam-{exam_id}"):
+            values = [ui.readout(MEASURE_LABELS[i["measurement"]["kind"]], decimal(i["measurement"]["value_mm"]),
+                                 status="a_valider", meta=model_label(i["measurement"].get("model_version")))
+                      for i in items]
+            st.html(ui.who(first["patient_code"], f"Examen du {format_date(first['exam_date'])}") + ui.readouts(values))
+            with st.container(horizontal=True, gap="small"):
+                if st.button("Tout valider", key=f"valider_{exam_id}", icon=":material/done_all:",
+                             help="Valide telles quelles les mesures proposées par l'IA pour cet examen."):
+                    try:
+                        api.validate_exam(patient_id, exam_id)
+                    except ApiError as exc:
+                        session.show_error(exc)
+                    else:
+                        session.flash(f"Mesures de {first['patient_code']} validées.")
+                        st.rerun()
+                open_file(patient_id, f"ouvrir_attente_{exam_id}")
+
+with side:
+    st.subheader("Alertes de croissance")
+    if not alerts:
+        st.html(ui.empty("Aucun poids fœtal hors de p10 à p90 au dernier examen.", "check_circle", positive=True))
+    for alert in alerts:
+        with st.container(border=True, key=f"fv-row-alert-{alert['patient_id']}"):
+            st.html(ui.who(alert["patient_code"], f"Examen du {format_date(alert['exam_date'])}, EPF "
+                           f"{grams(alert['efw_g'])}, {percentile(alert['efw_percentile'])}")
+                    + ui.chips(ui.growth_chip(alert["growth"])))
+            open_file(alert["patient_id"], f"ouvrir_alerte_{alert['patient_id']}")
+
+    st.subheader("Échographies à programmer")
+    if not due:
+        st.html(ui.empty("Aucune échographie recommandée dans les deux semaines.", "event_available",
+                         positive=True))
+    for item in due:
+        window = item["window"]
+        state = "fenêtre ouverte" if window["status"] == "en_cours" else "fenêtre dans moins de 2 semaines"
+        with st.container(border=True, key=f"fv-row-due-{item['patient_id']}"):
+            st.html(ui.who(item["patient_code"], f"{window['label']}, {window['start_weeks']:.0f} à "
+                           f"{window['end_weeks'] - 1:.0f} SA + 6 j ; aujourd'hui "
+                           f"{item['ga_today_label'] or ga_label(None)}, {state}"))
+            open_file(item["patient_id"], f"ouvrir_echo_{item['patient_id']}")
+
+st.subheader("Raccourcis")
+new, analyse, open_one = st.columns(3, gap="medium")
 with new.container(border=True, height="stretch"):
     st.markdown("**:material/person_add: Nouvelle patiente**")
-    st.caption("Code pseudonyme et date des dernières règles : jamais de nom ni de numéro de CIN.")
+    st.caption("Code pseudonyme et date des dernières règles.")
     if st.button("Créer un dossier", key="accueil_nouvelle", width="stretch"):
-        st.switch_page(PATIENTES, query_params={"nouvelle": "1"})
+        dialogs.open_dialog("nouvelle_patiente")
+        st.rerun()
 with analyse.container(border=True, height="stretch"):
-    st.markdown("**:material/image_search: Analyser une échographie**")
-    st.caption("Plan reconnu, contour de la tête ou de l'abdomen, mesures en mm et âge gestationnel.")
+    st.markdown("**:material/frame_inspect: Analyser une échographie**")
+    st.caption("Plan reconnu, contour de la tête ou de l'abdomen, mesures en mm.")
     if st.button("Ouvrir l'analyse", key="accueil_analyse", type="primary", width="stretch"):
         st.switch_page(ANALYSE)
-with open_file.container(border=True, height="stretch"):
+with open_one.container(border=True, height="stretch"):
     st.markdown("**:material/folder_shared: Ouvrir un dossier**")
     chosen = st.selectbox("Dossier", patients, index=None, format_func=lambda p: p["code"],
-                          placeholder="Choisir une patiente…", label_visibility="collapsed",
-                          disabled=not patients)
+                          placeholder="Choisir une patiente…", label_visibility="collapsed", disabled=not patients)
     if st.button("Ouvrir le dossier", key="accueil_ouvrir", width="stretch", disabled=chosen is None):
         st.switch_page(DOSSIER, query_params={"id": str(chosen["id"])})
 
-recent, models = st.columns([3, 2], gap="large")
-with recent:
-    st.subheader("Derniers dossiers")
-    if not patients:
-        st.info("Aucune patiente pour l'instant : commencez par « Créer un dossier ».", icon=":material/info:")
-    else:
-        latest = sorted(patients, key=lambda p: p["created_at"], reverse=True)[:RECENT]
-        for p in latest:
-            with st.container(horizontal=True, vertical_alignment="center", gap="small"):
-                st.markdown(f"**{p['code']}**", width="stretch")
-                st.caption(f"{p['ga_today_label'] or 'terme inconnu'} · {count_of(p['exam_count'], 'examens')} · "
-                           f"créé le {format_date(p['created_at'])}", width="content")
-                if st.button("Ouvrir", key=f"ouvrir_{p['id']}", type="tertiary", icon=":material/arrow_forward:"):
-                    st.switch_page(DOSSIER, query_params={"id": str(p["id"])})
-        if len(patients) > RECENT:
-            st.page_link(PATIENTES, label=f"Les {len(patients)} patientes", icon=":material/groups:")
-
-with models:
-    st.subheader("Modèles d'IA")
-    for key, (name, module, _) in MODELS.items():
-        ready = key in loaded
-        with st.container(horizontal=True, vertical_alignment="center", gap="small"):
-            st.markdown(f"{module} · {name}", width="stretch")
-            st.badge("prêt" if ready else "à entraîner", color="green" if ready else "gray",
-                     icon=":material/check:" if ready else None)
-    st.page_link(MODELES, label="Détail des modèles et des données", icon=":material/model_training:")
-
-st.subheader("Le parcours d'un examen")
-steps = st.columns(4, gap="small")
-for column, (title, text) in zip(steps, (
-        ("1. Dossier", "Créer la patiente avec son code et sa DDR."),
-        ("2. Analyse", "Téléverser l'échographie : plan, contour et mesures proposés par l'IA."),
-        ("3. Validation", "Vérifier l'image annotée, puis ajouter les mesures au suivi."),
-        ("4. Suivi", "Courbe de croissance, percentiles et compte rendu PDF dans le dossier."))):
-    with column.container(border=True, height="stretch"):
-        st.markdown(f"**{title}**")
-        st.caption(text)
+dialogs.show(api)

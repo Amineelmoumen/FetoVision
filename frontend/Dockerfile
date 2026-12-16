@@ -5,7 +5,8 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     FETOVISION_API_URL=http://backend:8000 \
-    FETOVISION_DATA_DIR=/data
+    FETOVISION_DATA_DIR=/data \
+    FETOVISION_AUTOMATION_DIR=/automation/n8n
 
 WORKDIR /app
 COPY requirements.txt /tmp/requirements.txt

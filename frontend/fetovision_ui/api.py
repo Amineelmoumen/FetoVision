@@ -80,16 +80,36 @@ class ApiClient:
     def health(self) -> dict:
         return self._json("GET", "/health")
 
-    # -- patientes ----------------------------------------------------------------
-    def list_patients(self) -> list[dict]:
-        return self._json("GET", "/patients")
+    # -- poste de travail -------------------------------------------------------
+    def worklist(self, limit: int = 20) -> dict:
+        """Mesures de l'IA à valider, alertes de croissance, échographies à programmer."""
+        return self._json("GET", "/worklist", params={"limit": limit})
 
-    def create_patient(self, code: str, lmp_date: date | None = None) -> dict:
-        body = {"code": code.strip(), "lmp_date": lmp_date.isoformat() if lmp_date else None}
+    # -- patientes ----------------------------------------------------------------
+    def list_patients(self, q: str | None = None, limit: int = 500, offset: int = 0) -> list[dict]:
+        params: dict[str, Any] = {"limit": limit, "offset": offset}
+        if q and q.strip():
+            params["q"] = q.strip()
+        return self._json("GET", "/patients", params=params)
+
+    def create_patient(self, code: str, lmp_date: date | None = None, notes: str = "",
+                       birth_year: int | None = None) -> dict:
+        body = {"code": code.strip(), "lmp_date": lmp_date.isoformat() if lmp_date else None, "notes": notes,
+                "birth_year": birth_year}
         return self._json("POST", "/patients", json=body)
+
+    def update_patient(self, patient_id: int, code: str, lmp_date: date | None = None, notes: str = "",
+                       birth_year: int | None = None) -> dict:
+        """PUT : remplace tout le dossier (code, DDR, année de naissance, notes)."""
+        body = {"code": code.strip(), "lmp_date": lmp_date.isoformat() if lmp_date else None, "notes": notes,
+                "birth_year": birth_year}
+        return self._json("PUT", f"/patients/{patient_id}", json=body)
 
     def get_patient(self, patient_id: int) -> dict:
         return self._json("GET", f"/patients/{patient_id}")
+
+    def timeline(self, patient_id: int) -> dict:
+        return self._json("GET", f"/patients/{patient_id}/timeline")
 
     def delete_patient(self, patient_id: int) -> None:
         self._json("DELETE", f"/patients/{patient_id}")
@@ -102,8 +122,33 @@ class ApiClient:
         body = {"exam_date": exam_date.isoformat(), "notes": notes, "measurements": measurements}
         return self._json("POST", f"/patients/{patient_id}/exams", json=body)
 
+    def update_exam(self, patient_id: int, exam_id: int, exam_date: date, notes: str = "") -> dict:
+        body = {"exam_date": exam_date.isoformat(), "notes": notes}
+        return self._json("PUT", f"/patients/{patient_id}/exams/{exam_id}", json=body)
+
     def delete_exam(self, patient_id: int, exam_id: int) -> None:
         self._json("DELETE", f"/patients/{patient_id}/exams/{exam_id}")
+
+    # -- mesures : validation par le médecin ------------------------------------------
+    def add_measurement(self, patient_id: int, exam_id: int, kind: str, value_mm: float) -> dict:
+        body = {"kind": kind, "value_mm": value_mm, "source": "manuel"}
+        return self._json("POST", f"/patients/{patient_id}/exams/{exam_id}/measurements", json=body)
+
+    def review(self, patient_id: int, exam_id: int, measurement_id: int, action: str,
+               value_mm: float | None = None, note: str = "") -> dict:
+        """`action` : valider, corriger (avec value_mm) ou rejeter. Renvoie l'examen mis à jour."""
+        body: dict[str, Any] = {"action": action, "note": note}
+        if value_mm is not None:
+            body["value_mm"] = value_mm
+        return self._json("PATCH", f"/patients/{patient_id}/exams/{exam_id}/measurements/{measurement_id}",
+                          json=body)
+
+    def validate_exam(self, patient_id: int, exam_id: int) -> dict:
+        """Valide toutes les mesures de l'IA encore à valider de l'examen."""
+        return self._json("POST", f"/patients/{patient_id}/exams/{exam_id}/validate")
+
+    def delete_measurement(self, patient_id: int, exam_id: int, measurement_id: int) -> dict:
+        return self._json("DELETE", f"/patients/{patient_id}/exams/{exam_id}/measurements/{measurement_id}")
 
     def growth(self, patient_id: int) -> dict:
         return self._json("GET", f"/patients/{patient_id}/growth")
@@ -138,5 +183,35 @@ class ApiClient:
         body = {"email": email, "password": password, "full_name": full_name}
         return self._json("POST", "/auth/register", json=body)
 
-    def me(self) -> dict | None:
+    def me(self) -> dict:
+        """Compte connecté, rôle compris (le « poste local » quand l'authentification est désactivée)."""
         return self._json("GET", "/auth/me")
+
+    # -- suivi et automatisation -----------------------------------------------------
+    def stats(self, days: int = 7) -> dict:
+        return self._json("GET", "/stats", params={"days": days})
+
+    def automation_status(self) -> dict:
+        return self._json("GET", "/automation/status")
+
+    def automation_events(self, limit: int = 100) -> list[dict]:
+        return self._json("GET", "/automation/events", params={"limit": limit})
+
+    def automation_test(self) -> dict:
+        return self._json("POST", "/automation/test")
+
+    # -- administration ----------------------------------------------------------------
+    def users(self) -> list[dict]:
+        return self._json("GET", "/admin/users")
+
+    def update_user(self, user_id: int, **changes: Any) -> dict:
+        """PATCH : role, is_active, full_name (seuls les champs passés changent)."""
+        return self._json("PATCH", f"/admin/users/{user_id}", json=changes)
+
+    def audit(self, action: str | None = None, actor: str | None = None, limit: int = 200) -> list[dict]:
+        params: dict[str, Any] = {"limit": limit}
+        if action:
+            params["action"] = action
+        if actor:
+            params["actor"] = actor
+        return self._json("GET", "/admin/audit", params=params)

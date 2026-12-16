@@ -21,8 +21,8 @@ api = session.client()
 title, action = st.columns([3, 2], vertical_alignment="center")
 title.subheader("Modèles d'IA")
 with action.container(horizontal=True, horizontal_alignment="right"):
-    if st.button("Recharger les modèles", icon=":material/refresh:",
-                 help="Après un nouvel export ONNX dans models/onnx, sans redémarrer l'API."):
+    if session.is_admin() and st.button("Recharger les modèles", icon=":material/refresh:",
+                                        help="Après un nouvel export ONNX dans models/onnx, sans redémarrer l'API."):
         try:
             loaded = api.reload_models()
         except ApiError as exc:

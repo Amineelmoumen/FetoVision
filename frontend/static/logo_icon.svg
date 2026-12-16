@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="FetoVision">
+  <rect x="1" y="1" width="62" height="62" rx="15" fill="#0b1418" stroke="#2b4950" stroke-width="1.5"/>
+  <defs><linearGradient id="fvfan" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a5a61"/><stop offset="1" stop-color="#10262b"/></linearGradient></defs>
+  <path d="M32 9 L59.1 43.7 A44 44 0 0 1 4.9 43.7 Z" fill="url(#fvfan)"/>
+  <ellipse cx="32" cy="33" rx="11" ry="8.6" transform="rotate(-14 32 33)" fill="none" stroke="#3fd3d0" stroke-width="2.6"/>
+  <path d="M21.3 35.7 L42.7 30.3" stroke="#ff7a6b" stroke-width="1.6" stroke-dasharray="2.4 2"/>
+  <path d="M21.3 32.7 v6 M18.3 35.7 h6 M42.7 27.3 v6 M39.7 30.3 h6" stroke="#ff7a6b" stroke-width="1.8" stroke-linecap="round"/>
+</svg>
