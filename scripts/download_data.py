@@ -1,10 +1,14 @@
-"""Téléchargement des jeux de données publics décrits dans data/catalog.yaml (reprise + MD5).
+"""Téléchargement des jeux de données décrits dans data/catalog.yaml (reprise + contrôle d'intégrité).
 
     python scripts/download_data.py                 # jeux « utilisé » : hc18 + planes + africa (≈ 2,3 Go)
     python scripts/download_data.py hc18 africa     # seulement certains jeux
     python scripts/download_data.py acouslic        # ACOUSLIC-AI v1.1 (38 Go, à la demande)
+    python scripts/download_data.py --prepares      # jeux préparés par l'équipe (Drive, ≈ 2,1 Go)
+    python scripts/download_data.py hc18_v2 hc18_structures   # seulement certains jeux préparés
     python scripts/download_data.py --list          # tous les jeux du catalogue et leur statut
 
+Jeux publics : Zenodo, sommes MD5 vérifiées. Jeux préparés (section « prepared » du catalogue) :
+Google Drive de l'équipe (lien partagé, sans compte), taille et MD5 connus vérifiés.
 Les archives sont extraites dans data/raw/<jeu>/ puis supprimées (--keep-archives pour les garder).
 Respectez les licences du catalogue (data/README.md) et citez chaque jeu utilisé dans le rapport.
 """
@@ -12,12 +16,15 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import html
+import re
 import shutil
 import sys
 import tarfile
 import time
 import zipfile
 from pathlib import Path
+from urllib.parse import urlencode
 
 import requests
 import yaml
@@ -38,6 +45,9 @@ URL = CATALOG_DATA["zenodo_url"]
 # Jeux téléchargeables : ceux dont le catalogue donne les fichiers et leurs MD5
 DATASETS = {key: spec for key, spec in CATALOG_DATA["datasets"].items() if spec.get("files")}
 DEFAULT = [key for key, spec in DATASETS.items() if spec.get("status") == "utilisé"]
+# Jeux préparés par l'équipe, rangés sur le Google Drive (identifiant et taille de chaque fichier)
+PREPARED = CATALOG_DATA.get("prepared", {}).get("datasets", {})
+DRIVE_URL = CATALOG_DATA.get("prepared", {}).get("drive_url", "")
 
 
 def md5sum(path: Path, chunk: int = 8 * 1024 * 1024) -> str:
@@ -48,9 +58,17 @@ def md5sum(path: Path, chunk: int = 8 * 1024 * 1024) -> str:
     return h.hexdigest()
 
 
-def download(url: str, target: Path, expected_md5: str, retries: int = 5) -> None:
+def is_intact(path: Path, expected_md5: str | None, expected_bytes: int | None = None) -> bool:
+    """Taille puis MD5 (quand on les connaît) conformes au catalogue."""
+    if not path.exists() or (expected_bytes is not None and path.stat().st_size != expected_bytes):
+        return False
+    return expected_md5 is None or md5sum(path) == expected_md5
+
+
+def download(url: str, target: Path, expected_md5: str | None, retries: int = 5,
+             expected_bytes: int | None = None) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
-    if target.exists() and md5sum(target) == expected_md5:
+    if is_intact(target, expected_md5, expected_bytes):
         print(f"  déjà téléchargé : {target.name}")
         return
     part = target.with_suffix(target.suffix + ".part")
@@ -62,6 +80,9 @@ def download(url: str, target: Path, expected_md5: str, retries: int = 5) -> Non
                 if r.status_code == 416:  # déjà complet
                     break
                 r.raise_for_status()
+                if "text/html" in r.headers.get("Content-Type", "") and not target.name.endswith(".html"):
+                    raise RuntimeError("page web reçue au lieu du fichier : lien de partage retiré ou fichier "
+                                       "déplacé sur le Drive (voir data/catalog.yaml, section prepared)")
                 if done and r.status_code != 206:  # le serveur ignore la reprise
                     done = 0
                 total = int(r.headers.get("Content-Length", 0)) + done
@@ -85,12 +106,18 @@ def download(url: str, target: Path, expected_md5: str, retries: int = 5) -> Non
             if attempt == retries:
                 raise
             time.sleep(5 * attempt)
-    digest = md5sum(part)
-    if digest != expected_md5:
+    size = part.stat().st_size
+    if expected_bytes is not None and size != expected_bytes:
         part.unlink(missing_ok=True)
-        raise RuntimeError(f"MD5 incorrect pour {target.name} ({digest} au lieu de {expected_md5})")
+        raise RuntimeError(f"taille incorrecte pour {target.name} ({size} octets au lieu de {expected_bytes}) : "
+                           "le fichier a changé sur le Drive, mettez à jour data/catalog.yaml")
+    if expected_md5 is not None:
+        digest = md5sum(part)
+        if digest != expected_md5:
+            part.unlink(missing_ok=True)
+            raise RuntimeError(f"MD5 incorrect pour {target.name} ({digest} au lieu de {expected_md5})")
     part.replace(target)
-    print(f"  OK (MD5 vérifié) : {target.name}")
+    print(f"  OK ({'MD5' if expected_md5 else 'taille'} vérifié{'' if expected_md5 else 'e'}) : {target.name}")
 
 
 def extract(archive: Path, dest: Path) -> None:
@@ -128,9 +155,63 @@ def fetch(key: str, keep_archives: bool) -> None:
     print(f"  prêt : {dest}")
 
 
+def drive_direct_url(file_id: str) -> str:
+    """Adresse de téléchargement direct d'un fichier partagé par lien sur le Drive.
+
+    Pour un gros fichier, le Drive peut répondre par une page « impossible d'analyser ce fichier » :
+    on suit alors son formulaire de confirmation (comme le bouton « Télécharger quand même »).
+    """
+    url = DRIVE_URL.format(id=file_id)
+    with requests.get(url, stream=True, timeout=60) as r:
+        r.raise_for_status()
+        if "text/html" not in r.headers.get("Content-Type", ""):
+            return url
+        page = r.text
+    form = re.search(r'<form[^>]*action="([^"]+)"', page)
+    fields = {k: html.unescape(v) for k, v in re.findall(r'<input[^>]*name="([^"]+)"[^>]*value="([^"]*)"', page)}
+    if not form or "id" not in fields:
+        raise RuntimeError("le Drive renvoie une page web : lien de partage retiré, fichier déplacé ou quota de "
+                           "téléchargement dépassé (réessayer plus tard)")
+    return html.unescape(form.group(1)) + "?" + urlencode(fields)
+
+
+def fetch_prepared(key: str, keep_archives: bool) -> None:
+    """Jeu préparé par l'équipe : fichiers du Google Drive (lien partagé), taille et MD5 contrôlés."""
+    spec = PREPARED[key]
+    dest = RAW / spec["dest"]
+    marker = dest / ".complete"
+    origin = CATALOG_DATA["datasets"][spec["from"]]
+    print(f"\n=== {spec['title']} [{spec['version']}, {size_of(spec)}, {origin['license']}] ===")
+    if marker.exists() and marker.read_text(encoding="utf-8").strip() == spec["version"]:
+        print(f"  déjà prêt dans {dest}")
+        return
+    for name, info in spec["files"].items():
+        archive = DOWNLOADS / spec["dest"] / name
+        if not is_intact(archive, info.get("md5"), int(info["bytes"])):
+            download(drive_direct_url(info["drive_id"]), archive, info.get("md5"), expected_bytes=int(info["bytes"]))
+        if name.endswith(".zip"):
+            extract(archive, dest)
+            if not keep_archives:
+                archive.unlink()
+        else:
+            dest.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(archive, dest / name)
+    marker.write_text(spec["version"] + "\n", encoding="utf-8")
+    print(f"  prêt : {dest}")
+
+
+def size_of(spec: dict) -> str:
+    if spec.get("size"):
+        return spec["size"]
+    total = sum(int(f["bytes"]) for f in spec.get("files", {}).values())
+    text = f"{total / 1e9:.1f} Go" if total > 1e9 else f"{total / 1e6:.0f} Mo"
+    return text.replace(".", ",")
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("datasets", nargs="*", help=f"parmi {list(DATASETS)} (défaut : {DEFAULT})")
+    p.add_argument("datasets", nargs="*", help=f"parmi {list(DATASETS) + list(PREPARED)} (défaut : {DEFAULT})")
+    p.add_argument("--prepares", action="store_true", help=f"tous les jeux préparés par l'équipe : {list(PREPARED)}")
     p.add_argument("--list", action="store_true", help="affiche les jeux disponibles")
     p.add_argument("--keep-archives", action="store_true")
     args = p.parse_args()
@@ -139,15 +220,19 @@ def main() -> None:
             how = f"python scripts/download_data.py {key}" if key in DATASETS else "non téléchargeable par ce script"
             print(f"{key:21s} {spec.get('status', ''):13s} {spec.get('size', ''):>7s}  {spec.get('license', ''):16s} "
                   f"{spec['title']}  [{how}]")
+        for key, spec in PREPARED.items():
+            license_ = CATALOG_DATA["datasets"][spec["from"]]["license"]
+            print(f"{key:21s} {'préparé':13s} {size_of(spec):>7s}  {license_:16s} "
+                  f"{spec['title']}, {spec['version']}  [python scripts/download_data.py {key}]")
         return
-    keys = args.datasets or DEFAULT
-    unknown = [k for k in keys if k not in DATASETS]
+    keys = (args.datasets or ([] if args.prepares else DEFAULT)) + (list(PREPARED) if args.prepares else [])
+    unknown = [k for k in keys if k not in DATASETS and k not in PREPARED]
     if unknown:
-        sys.exit(f"Jeu(x) inconnu(s) : {unknown}. Choix : {list(DATASETS)}")
+        sys.exit(f"Jeu(x) inconnu(s) : {unknown}. Choix : {list(DATASETS) + list(PREPARED)}")
     failed = []
-    for key in keys:
+    for key in dict.fromkeys(keys):
         try:
-            fetch(key, args.keep_archives)
+            (fetch_prepared if key in PREPARED else fetch)(key, args.keep_archives)
         except Exception as exc:  # noqa: BLE001 (on continue avec les autres jeux)
             print(f"  ÉCHEC {key} : {exc}")
             failed.append(key)

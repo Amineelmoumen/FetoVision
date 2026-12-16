@@ -7,8 +7,9 @@ Résultat, décrit fichier par fichier dans data/MANIFEST.csv (jeu, origine, lic
 
 - data/metadata/<jeu>/ : fichiers officiels de métadonnées (taille du pixel, PC de référence,
   plan, patiente, découpage officiel), recopiés tels quels ;
-- data/splits/<jeu>.csv : découpage train / val / test par patiente, calculé avec
-  fetovision_ai.data.splits et les paramètres d'entraînement (ai/configs/*.yaml) ;
+- data/splits/<jeu>.csv : découpage train / val / test par patiente, soit calculé avec
+  fetovision_ai.data.splits et les paramètres d'entraînement (ai/configs/*.yaml), soit fixé par
+  l'équipe (découpage de référence .csv du catalogue : contrôlé puis recopié tel quel) ;
 - data/sample/<jeu>/ : quelques images (CC BY 4.0) pour les tests et la démonstration,
   prises dans la partie test du découpage.
 
@@ -219,12 +220,13 @@ class Source:
 # Construction
 # ---------------------------------------------------------------------------
 class Builder:
-    def __init__(self, catalog: dict, source: Source, out: Path):
+    def __init__(self, catalog: dict, source: Source, out: Path, data_dir: Path = DATA):
         self.catalog = catalog
         self.datasets = catalog["datasets"]
         self.plan = catalog["versioned"]
         self.source = source
         self.out = out
+        self.data_dir = data_dir  # dossier data/ actuel : on y lit les découpages de référence
         self.entries: list[Entry] = []
         self.max_file = int(self.plan["sample"]["max_file_kb"]) * 1024
         self.seed = int(self.plan["sample"]["seed"])
@@ -234,6 +236,50 @@ class Builder:
         path = self.plan["splits"][key]
         cfg = yaml.safe_load((ROOT / path).read_text(encoding="utf-8"))
         return int(cfg["seed"]), cfg["data"]
+
+    # -- découpages de référence ---------------------------------------------------
+    def is_reference_split(self, key: str) -> bool:
+        """Découpage fixé par l'équipe (fichier .csv) plutôt que calculé (configuration .yaml)."""
+        return str(self.plan["splits"].get(key, "")).endswith(".csv")
+
+    def reference_split(self, key: str, id_column: str, names: set[str] | None = None) -> tuple[bytes, list[dict]]:
+        """Lit et contrôle le découpage de référence d'un jeu (octets d'origine + lignes).
+
+        Contrôles : parties connues, une patiente dans une seule partie (hors images exclues),
+        aucun doublon et, si `names` est donné, exactement les fichiers du jeu.
+        """
+        rel = PurePosixPath(self.plan["splits"][key])
+        path = self.data_dir / Path(*rel.parts[1:]) if rel.parts[0] == "data" else ROOT / rel
+        if not path.is_file():
+            raise RuntimeError(f"[{key}] découpage de référence introuvable : {rel}")
+        data = path.read_bytes()
+        rows = list(csv.DictReader(io.StringIO(data.decode("utf-8"))))
+        problems = []
+        ids = [r.get(id_column, "") for r in rows]
+        if len(ids) != len(set(ids)):
+            problems.append("identifiants en double")
+        unknown = sorted({r.get("split", "") for r in rows} - {"train", "val", "test", "exclue"})
+        if unknown:
+            problems.append(f"parties inconnues {unknown}")
+        parts_of: dict[str, set[str]] = {}
+        for r in rows:
+            if r.get("split") != "exclue":
+                parts_of.setdefault(r.get("subject", ""), set()).add(r["split"])
+        straddling = sorted(s for s, parts in parts_of.items() if len(parts) > 1)
+        if straddling:
+            problems.append(f"patientes dans plusieurs parties : {straddling[:5]}")
+        if names is not None and set(ids) != names:
+            problems.append(f"{len(names - set(ids))} fichier(s) du jeu absent(s), "
+                            f"{len(set(ids) - names)} inconnu(s)")
+        if problems:
+            raise RuntimeError(f"[{key}] découpage de référence {rel} invalide : " + " ; ".join(problems))
+        return data, rows
+
+    def copy_reference_split(self, key: str, id_column: str, names: set[str] | None = None) -> list[dict]:
+        data, rows = self.reference_split(key, id_column, names)
+        self.write(f"splits/{key}.csv", data,
+                   self.entry(key, "split", f"référence de l'équipe, {self.plan['splits'][key]}"))
+        return rows
 
     # -- écriture -------------------------------------------------------------
     def write(self, rel: str, data: bytes, entry: Entry) -> None:
@@ -277,13 +323,18 @@ class Builder:
                        if not i.is_dir() and not is_hidden(i.filename)}
             rows = {str(r[c_file]).strip(): r for _, r in df.iterrows()}
             records = [Hc18Record(name, name.split("_")[0]) for name in rows if name in members]
-            seed, options = self.split_config(key)
-            parts = grouped_split(records, float(options.get("val_fraction", 0.15)),
-                                  float(options.get("test_fraction", 0.15)), seed)
-            split_of = {rec.name: part for part, recs in zip(("train", "val", "test"), parts) for rec in recs}
-            self.write_csv(f"splits/{key}.csv", ["filename", "subject", "split"],
-                           [[r.name, r.subject_id, split_of[r.name]] for r in sorted(records, key=lambda r: r.name)],
-                           self.entry(key, "split", f"grouped_split, {self.plan['splits'][key]}"))
+            if self.is_reference_split(key):  # découpage de l'équipe : contrôlé puis recopié tel quel
+                reference = self.copy_reference_split(key, "filename", {r.name for r in records})
+                split_of = {r["filename"]: r["split"] for r in reference}
+            else:
+                seed, options = self.split_config(key)
+                parts = grouped_split(records, float(options.get("val_fraction", 0.15)),
+                                      float(options.get("test_fraction", 0.15)), seed)
+                split_of = {rec.name: part for part, recs in zip(("train", "val", "test"), parts) for rec in recs}
+                self.write_csv(f"splits/{key}.csv", ["filename", "subject", "split"],
+                               [[r.name, r.subject_id, split_of[r.name]]
+                                for r in sorted(records, key=lambda r: r.name)],
+                               self.entry(key, "split", f"grouped_split, {self.plan['splits'][key]}"))
 
             # échantillon : images de test réparties sur toute la plage de PC, avec leur annotation
             test = sorted((r for r in records if split_of[r.name] == "test"
@@ -374,12 +425,18 @@ class Builder:
 
     # -- ensemble ----------------------------------------------------------------
     def run(self, check_zenodo: bool) -> list[Entry]:
-        for key in ("hc18", "planes", "africa"):
+        built = ("hc18", "planes", "africa")
+        for key in built:
             spec = self.datasets[key]
             print(f"\n=== {spec['title']} ({spec['license']}) ===")
             if check_zenodo:
                 self.source.check_zenodo(key, spec)
             getattr(self, key)()
+        # découpages de référence des jeux qui n'ont rien d'autre de versionné (ACOUSLIC-AI : 38 Go)
+        for key in self.plan["splits"]:
+            if key not in built and self.is_reference_split(key):
+                rows = self.copy_reference_split(key, "uuid")
+                print(f"\n=== {self.datasets[key]['title']} : découpage de référence recopié ({len(rows)} cas) ===")
         self.validate()
         return self.entries
 
@@ -418,7 +475,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         staging = Path(tmp) / "data"
         source = Source(url_template, Path(tmp))
-        entries = Builder(catalog, source, staging).run(check_zenodo=not args.no_zenodo_check)
+        entries = Builder(catalog, source, staging, data_dir=out).run(check_zenodo=not args.no_zenodo_check)
         sample_mb = sum(e.bytes for e in entries if e.kind in ("image", "annotation")) / 1e6
         print(f"\n{len(entries)} fichiers produits (échantillon : {sample_mb:.1f} Mo), "
               f"{source.downloaded / 1e6:.1f} Mo téléchargés.")

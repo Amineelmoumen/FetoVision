@@ -28,8 +28,15 @@ source .venv/bin/activate
 ```
 
 Le téléchargement des jeux complets est une étape distincte : `download_data.bat` sous Windows,
-ou `python scripts/download_data.py`. Les tests n'en ont pas besoin (données synthétiques et
-échantillon versionné dans `data/sample`). Voir le [README](README.md) pour lancer l'API,
+ou `python scripts/download_data.py`, puis `python scripts/download_data.py --prepares` pour les
+jeux préparés par l'équipe (HC18 V2, structures cérébrales, ACOUSLIC-AI en 2D, sur le Drive
+partagé). Les tests n'en ont pas besoin (données synthétiques et échantillon versionné dans
+`data/sample`).
+
+**Données préparées (R1)** : une nouvelle version sur le Drive se déclare dans une pull request
+qui met à jour `data/catalog.yaml` (section `prepared` : identifiant du fichier, taille, version)
+et, si le découpage change, `data/splits/`. Le workflow **Données** régénère alors l'échantillon de
+démonstration ; un découpage modifié rend les résultats précédents non comparables. Voir le [README](README.md) pour lancer l'API,
 l'interface et les entraînements.
 
 ## Fusionner dans `main`

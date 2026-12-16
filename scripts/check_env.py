@@ -126,19 +126,23 @@ def main() -> int:
         out(f"  {var:20s} {val or 'non défini (ouvrez un nouveau terminal après le setup)'}")
 
     out("\n-- Données (data/raw : jeux complets, data/sample : échantillon versionné)")
-    for name, rel in (("HC18", "data/raw/hc18"), ("FETAL_PLANES_DB", "data/raw/fetal_planes_db"),
-                      ("Afrique", "data/raw/africa"), ("ACOUSLIC-AI", "data/raw/acouslic")):
+    for name, rel, how in (("HC18", "data/raw/hc18", "hc18"), ("FETAL_PLANES_DB", "data/raw/fetal_planes_db", "planes"),
+                           ("Afrique", "data/raw/africa", "africa"), ("ACOUSLIC-AI", "data/raw/acouslic", "acouslic"),
+                           ("HC18 V2", "data/raw/hc18_v2", "hc18_v2"),
+                           ("Structures", "data/raw/hc18_structures", "hc18_structures"),
+                           ("ACOUSLIC 2D", "data/raw/acouslic_2d", "acouslic_2d")):
         ready = (ROOT / rel / ".complete").exists()
-        out(f"  {'OK ' if ready else '-- '}{name:16s} {'prêt' if ready else 'absent (scripts/download_data.py)'}")
+        out(f"  {'OK ' if ready else '-- '}{name:16s} "
+            f"{'prêt' if ready else f'absent (scripts/download_data.py {how})'}")
     sample = sorted((ROOT / "data" / "sample").rglob("*.png"))
     out(f"  {'OK ' if sample else '!! '}{'échantillon':16s} {len(sample)} images dans data/sample")
     if not sample:
         problems.append("échantillon data/sample absent (git pull, ou scripts/build_data_sample.py)")
 
     out("\n-- Modèles exportés (models/onnx)")
-    for name in ("planes.onnx", "hc18_unet.onnx"):
+    for name in ("planes.onnx", "hc18_unet.onnx", "structures_unet.onnx", "abdomen_unet.onnx"):
         exists = (ROOT / "models" / "onnx" / name).exists()
-        out(f"  {'OK ' if exists else '-- '}{name:16s} {'présent' if exists else 'pas encore entraîné'}")
+        out(f"  {'OK ' if exists else '-- '}{name:20s} {'présent' if exists else 'pas encore entraîné'}")
 
     out("\n-- Outils")
     for label, cmd in (("git", ["git", "--version"]), ("docker", ["docker", "--version"]),

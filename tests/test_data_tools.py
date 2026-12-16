@@ -156,6 +156,20 @@ def read_csv(path: Path) -> list[dict]:
         return list(csv.DictReader(f))
 
 
+HC18_REFERENCE = "filename,subject,split\n" + "".join(
+    f"{s:03d}_{suffix}.png,{s:03d},{'exclue' if (s, suffix) == (1, '2HC') else part}\n"
+    for s, part in enumerate(["train"] * 6 + ["val"] * 2 + ["test"] * 2)
+    for suffix in ("HC", "2HC")[: 1 + s % 2])
+ACOUSLIC_REFERENCE = "uuid,subject,split\ncas-1,0,train\ncas-2,0,train\ncas-3,1,val\ncas-4,2,test\n"
+
+
+def write_references(out: Path, hc18: str = HC18_REFERENCE, acouslic: str = ACOUSLIC_REFERENCE) -> None:
+    """Découpages de référence de l'équipe, déjà présents dans data/splits/ (comme dans le dépôt)."""
+    (out / "splits").mkdir(parents=True, exist_ok=True)
+    (out / "splits" / "hc18.csv").write_text(hc18, encoding="utf-8")
+    (out / "splits" / "acouslic.csv").write_text(acouslic, encoding="utf-8")
+
+
 @pytest.fixture()
 def built(tmp_path, monkeypatch):
     datasets = fake_datasets()
@@ -169,6 +183,7 @@ def built(tmp_path, monkeypatch):
     (out / "catalog.yaml").write_text(yaml.safe_dump(catalog, allow_unicode=True), encoding="utf-8")
     (out / "sample").mkdir()
     (out / "sample" / "obsolete.png").write_bytes(b"old")  # doit disparaître
+    write_references(out)
     served = {f"/records/{rec}/files/{name}": data for rec, files in datasets.items() for name, data in files.items()}
     script = load_script()
     with RangeServer(served) as server:
@@ -191,10 +206,36 @@ def test_manifest_describes_every_file(built):
     for path, row in manifest.items():
         data = (out / path).read_bytes()
         assert hashlib.md5(data, usedforsecurity=False).hexdigest() == row["md5"] and len(data) == int(row["bytes"])
-        assert row["license"] == "CC BY 4.0"
+        assert row["license"] == ("CC BY-NC-SA 4.0" if row["dataset"] == "acouslic" else "CC BY 4.0")
     assert {"metadata/hc18/training_set_pixel_size_and_HC.csv", "metadata/hc18/test_set_pixel_size.csv",
             "metadata/planes/FETAL_PLANES_DB_data.csv", "metadata/africa/African_planes_database.csv",
-            "splits/hc18.csv", "splits/planes.csv"} <= set(manifest)
+            "splits/hc18.csv", "splits/planes.csv", "splits/acouslic.csv"} <= set(manifest)
+
+
+def test_reference_splits_are_copied_unchanged(built):
+    out, _ = built
+    assert (out / "splits" / "hc18.csv").read_text(encoding="utf-8") == HC18_REFERENCE
+    assert (out / "splits" / "acouslic.csv").read_text(encoding="utf-8") == ACOUSLIC_REFERENCE
+    manifest = read_manifest(out)
+    assert manifest["splits/hc18.csv"]["source"].startswith("référence de l'équipe")
+
+
+@pytest.mark.parametrize("change, message", [
+    (("003_2HC.png,003,train", "003_2HC.png,003,test"), "plusieurs parties"),
+    (("009_2HC.png,009,test\n", ""), "absent"),
+    (("009_2HC.png,009,test", "009_2HC.png,009,validation"), "inconnues"),
+])
+def test_invalid_reference_split_is_refused(tmp_path, change, message):
+    """Un découpage de référence incohérent arrête la construction, avant toute écriture."""
+    script = load_script()
+    catalog = yaml.safe_load((ROOT / "data" / "catalog.yaml").read_text(encoding="utf-8"))
+    out = tmp_path / "data"
+    write_references(out, hc18=HC18_REFERENCE.replace(*change))
+    builder = script.Builder(catalog, script.Source("", tmp_path), tmp_path / "staging", data_dir=out)
+    names = {line.split(",")[0] for line in HC18_REFERENCE.splitlines()[1:]}
+    with pytest.raises(RuntimeError, match=message):
+        builder.reference_split("hc18", "filename", names)
+    assert not (tmp_path / "staging").exists()
 
 
 def test_archives_are_read_partially(built):
@@ -206,13 +247,14 @@ def test_archives_are_read_partially(built):
 
 def test_splits_are_grouped_by_patient(built):
     out, _ = built
-    for name, key in (("hc18", "subject"), ("planes", "patient")):
+    for name, key in (("hc18", "subject"), ("planes", "patient"), ("acouslic", "subject")):
         rows = read_csv(out / "splits" / f"{name}.csv")
         splits_of: dict[str, set] = {}
         for row in rows:
-            splits_of.setdefault(row[key], set()).add(row["split"])
+            if row["split"] != "exclue":
+                splits_of.setdefault(row[key], set()).add(row["split"])
         assert all(len(s) == 1 for s in splits_of.values()), f"{name} : une patiente dans plusieurs parties"
-        assert {row["split"] for row in rows} == {"train", "val", "test"}
+        assert {row["split"] for row in rows} - {"exclue"} == {"train", "val", "test"}
     planes = read_csv(out / "splits" / "planes.csv")
     assert {r["split"] for r in planes if int(r["patient"]) >= 8} == {"test"}  # test officiel conservé
     assert len(planes) == 12 * 6
